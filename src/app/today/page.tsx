@@ -3,11 +3,13 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { isSameDay, parseISO, subDays } from 'date-fns';
-import { ArrowRight, Camera, Sparkles } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { useFoodLog } from '@/hooks/use-food-log';
 import { useUserProfile } from '@/hooks/use-user-profile';
 import { useLanguage } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
+import { haptic } from '@/lib/haptics';
+import { Mascot } from '@/components/mascot';
 import {
   calculateDailyScore,
   calculateDayTotals,
@@ -52,6 +54,7 @@ export default function TodayPage() {
 
   const handleRepeat = (item: FoodLogItem) => {
     repeatFoodItem(item);
+    haptic('light');
     setDayOffset(0);
     toast({
       title: t('TodayPage.repeatedToastTitle'),
@@ -176,7 +179,7 @@ export default function TodayPage() {
 
         {dayItems.length === 0 ? (
           <EmptyState
-            icon={<Camera className="h-8 w-8 text-primary" aria-hidden="true" />}
+            icon={<Mascot estado="reposo" size="md" />}
             title={t('TodayPage.emptyTitle')}
             description={t('TodayPage.emptyDescription')}
             ctaLabel={t('TodayPage.ctaScan')}
@@ -197,10 +200,8 @@ export default function TodayPage() {
       </section>
 
       {/* 6. Guara one-line habit message (never guilt or deficit) */}
-      <div className="flex items-center gap-3 rounded-2xl bg-primary-soft/60 px-4 py-3.5 text-sm font-semibold text-foreground">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-guara/15 text-guara">
-          <Sparkles className="h-4 w-4" aria-hidden="true" />
-        </div>
+      <div className="flex items-center gap-3 rounded-2xl bg-primary-soft/60 px-4 py-3 text-sm font-semibold text-foreground">
+        <Mascot estado={dayItems.length > 0 ? 'comiendo' : 'contenta'} size="sm" />
         <p className="leading-snug">{t(`GuaraTips.${tipKey}`)}</p>
       </div>
     </div>

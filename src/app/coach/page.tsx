@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { Sparkles, ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { useLanguage } from '@/context/language-context';
+import { Mascot } from '@/components/mascot';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -12,11 +13,9 @@ export default function CoachPage() {
 
   return (
     <div className="container mx-auto max-w-xl px-4 py-10">
-      <Card className="rounded-2xl border-border text-center shadow-sm">
+      <Card className="rounded-3xl border-border text-center shadow-sm">
         <CardHeader className="space-y-3 items-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-soft text-foreground">
-            <Sparkles className="h-7 w-7 text-primary" aria-hidden="true" />
-          </div>
+          <Mascot estado="reposo" size="md" />
           <Badge className="bg-accent text-accent-foreground font-bold px-3 py-1 rounded-full">
             {t('CoachPage.badge')}
           </Badge>

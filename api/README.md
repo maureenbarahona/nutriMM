@@ -38,25 +38,29 @@ npm run build
 
 ## Despliegue en Google Cloud Run (requiere confirmación antes de ejecutar)
 
-> Ejecutar desde la **raíz del repositorio** para incluir `shared/`.
+> Ejecutar desde la **raíz del repositorio** (`https://github.com/maureenbarahona/nutriMM`) para incluir `shared/`, `api/Dockerfile` y generar `api/data/foods.db` (SQLite FTS5). Consulta la guía SRE completa (región `us-central1`, presupuesto, IAM, logs y alertas) en [`../docs/gcp-sre-architecture.md`](../docs/gcp-sre-architecture.md).
 
 ```bash
-# 1. (Una sola vez) Habilitar APIs y permisos de la Service Account
-gcloud services enable run.googleapis.com aiplatform.googleapis.com firestore.googleapis.com artifactregistry.googleapis.com
+export PROJECT_ID="<TU_PROJECT_ID>"
 
-# 2. Construir imagen y desplegar en Cloud Run
+# 1. Construir imagen Docker con Cloud Build (usa api/Dockerfile y .dockerignore)
+gcloud builds submit --config api/cloudbuild.yaml --project "$PROJECT_ID" .
+
+# 2. Desplegar en Cloud Run (us-central1, Tier 1, scale-to-zero)
+# Nota: se usa el delimitador ^|^ porque ALLOWED_ORIGINS contiene comas.
 gcloud run deploy nutrimm-api \
-  --source . \
+  --image "us-central1-docker.pkg.dev/$PROJECT_ID/nutrimm/nutrimm-api:latest" \
   --region us-central1 \
   --platform managed \
+  --service-account "nutrimm-api-sa@$PROJECT_ID.iam.gserviceaccount.com" \
   --allow-unauthenticated \
+  --cpu-throttling \
   --min-instances 0 \
   --max-instances 4 \
   --concurrency 40 \
   --timeout 60 \
   --cpu 1 \
-  --memory 1Gi \
-  --set-env-vars "GOOGLE_GENAI_USE_VERTEXAI=true,GOOGLE_CLOUD_PROJECT=<TU_PROJECT_ID>,GOOGLE_CLOUD_LOCATION=us-central1,FIREBASE_PROJECT_ID=<TU_PROJECT_ID>,DAILY_QUOTA_LIMIT=20,ENFORCE_APPCHECK=false,MODEL_NAME=gemini-2.5-flash-lite,ALLOWED_ORIGINS=https://localhost,capacitor://localhost"
+  --memory 512Mi \
+  --set-env-vars "^|^GOOGLE_GENAI_USE_VERTEXAI=true|GOOGLE_CLOUD_PROJECT=$PROJECT_ID|GOOGLE_CLOUD_LOCATION=us-central1|FIREBASE_PROJECT_ID=$PROJECT_ID|DAILY_QUOTA_LIMIT=20|ENFORCE_APPCHECK=false|MODEL_NAME=gemini-2.5-flash-lite|ALLOWED_ORIGINS=https://localhost,capacitor://localhost,http://localhost:9002" \
+  --project "$PROJECT_ID"
 ```
-
-> Si se usa `Dockerfile` explícito en lugar de buildpacks, construye con `gcloud builds submit --config` o `docker build -f api/Dockerfile -t gcr.io/<PROJECT_ID>/nutrimm-api .` y despliega con `--image`.

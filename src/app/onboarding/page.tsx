@@ -11,11 +11,11 @@ import {
   Info,
   Scale,
   ShieldAlert,
-  Sparkles,
   TrendingDown,
   TrendingUp,
   User,
 } from 'lucide-react';
+import { Mascot } from '@/components/mascot';
 import {
   detectDefaultCountryCode,
   saveCountryCode,
@@ -341,9 +341,7 @@ export default function OnboardingPage() {
         >
           <Card className="rounded-3xl border-border/70 bg-card shadow-sm">
             <CardContent className="p-6 flex flex-col items-center text-center gap-4">
-              <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-guara/15 text-guara">
-                <Sparkles className="h-10 w-10" aria-hidden="true" />
-              </div>
+              <Mascot estado="reposo" size="lg" />
               <p className="font-headline text-lg font-extrabold text-foreground">
                 {t('Onboarding.welcomeGuaraLine')}
               </p>
@@ -745,7 +743,8 @@ export default function OnboardingPage() {
         >
           <Card className="rounded-3xl border-2 border-primary/25 bg-card shadow-sm">
             <CardContent className="p-6 space-y-5">
-              <div className="text-center space-y-1">
+              <div className="flex flex-col items-center text-center space-y-1">
+                <Mascot estado="contenta" size="md" className="mb-1" />
                 <p className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
                   {t('Onboarding.dailyTargetLabel')}
                 </p>

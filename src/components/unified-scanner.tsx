@@ -11,7 +11,12 @@ import {
   SUPPORTED_COUNTRIES,
 } from '@/lib/api';
 import { createThumbnailDataUrl } from '@/lib/thumbnail';
+import { haptic } from '@/lib/haptics';
 import { fileToDataUri } from '@/lib/utils';
+import {
+  claimFirstMealCelebration,
+  FirstMealConfetti,
+} from '@/components/first-meal-confetti';
 import { useLanguage } from '@/context/language-context';
 import { useEntitlements } from '@/hooks/use-entitlements';
 import { useAnalysisCache } from '@/hooks/use-analysis-cache';
@@ -71,6 +76,7 @@ export function UnifiedScanner({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [result, setResult] = useState<ScanAnalysisResult | null>(null);
   const [lastAction, setLastAction] = useState<'photo' | 'text' | null>(null);
+  const [showConfetti, setShowConfetti] = useState(false);
 
   useEffect(() => {
     setMode(initialMode);
@@ -278,6 +284,11 @@ export function UnifiedScanner({
       dataSource: payload.dataSource,
     });
 
+    haptic('success');
+    if (claimFirstMealCelebration()) {
+      setShowConfetti(true);
+    }
+
     toast({
       title: t('FoodLog.loggedToastTitle'),
       description: t('FoodLog.loggedToastDescription', {
@@ -483,6 +494,8 @@ export function UnifiedScanner({
           )}
         </CardContent>
       </Card>
+
+      <FirstMealConfetti active={showConfetti} onDone={() => setShowConfetti(false)} />
 
       {/* Draggable bottom sheet for loading, error, and full nutritional result */}
       <ResultSheet

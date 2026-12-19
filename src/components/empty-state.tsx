@@ -23,7 +23,7 @@ export function EmptyState({
   return (
     <Card className="rounded-2xl border-border shadow-sm">
       <CardContent className="flex flex-col items-center text-center px-6 py-8 space-y-4">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-soft text-foreground">
+        <div className="flex min-h-20 min-w-20 items-center justify-center rounded-3xl bg-primary-soft/45 p-2 text-foreground">
           {icon}
         </div>
         <div className="space-y-1.5 max-w-sm">

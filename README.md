@@ -335,26 +335,32 @@ Archivos clave de despliegue:
 
 ---
 
-## Estado de fases de refactorización
+## Estado de fases (Backend + Rediseño UI)
 
+### Refactorización Backend & Capacitor (Fases 0–4)
 - [x] **Fase 0 — Auditoría:** línea base `7,978` LOC (`cloc`), inventario de flujos y confirmación de ausencia de CSV INCAP.
-- [x] **Fase 1 — Backend en Cloud Run (`/api`):** Hono + Node 22, Firebase Auth, App Check opcional, cuotas en Firestore, CORS Capacitor, esquemas Zod compartidos (`shared/schemas.ts`), limpieza de código muerto (`6,633` LOC).
-- [x] **Fase 2 — Google ADK (`@google/adk`):** reemplazo total de Genkit por `@google/adk@2.7.0`, herramienta `lookup_food`, `source` trazable, cálculos determinísticos (`shared/nutrition-math.ts`), reescalado servidor ≤ 1024 px (`sharp`), 11 pruebas en verde (`6,618` LOC).
-- [x] **Fase 3 — Base de datos SQLite FTS5 + Reglas Firestore:** ingesta INCAP/USDA en build time (`api/scripts/build-food-db.ts` + 5 filas `DUMMY` + conversor PDF `incap_pdf_to_csv.py`), mapa `countryCode → tabla`, caché compartida en Firestore con TTL (`textCache`), `firestore.rules`, 16 pruebas en verde (`7,383` LOC).
-- [x] **Fase 4 — Frontend listo para Capacitor (Android):** cliente HTTP `src/lib/api.ts` con Firebase Auth anónima, eliminación total de `src/app/actions.ts` y geolocalización, selector de país, `src/lib/storage.ts` + caché LRU sin data URIs, `output: 'export'` en `BUILD_TARGET=android`, `@capacitor/camera` con respaldo web, `@capacitor/app` botón Atrás, `viewport-fit=cover` + safe-area y objetivos táctiles ≥ 44–48 px.
+- [x] **Fase 1 — Backend en Cloud Run (`/api`):** Hono + Node 22, Firebase Auth, App Check opcional, cuotas en Firestore, CORS Capacitor, esquemas Zod compartidos (`shared/schemas.ts`), limpieza de código muerto.
+- [x] **Fase 2 — Google ADK (`@google/adk`):** reemplazo total de Genkit por `@google/adk@2.7.0`, herramienta `lookup_food`, `source` trazable, cálculos determinísticos (`shared/nutrition-math.ts`), reescalado servidor `≤ 1024 px` (`sharp`).
+- [x] **Fase 3 — Base de datos SQLite FTS5 + Reglas Firestore:** ingesta INCAP/USDA en build time (`api/scripts/build-food-db.ts` + 5 filas `DUMMY` + conversor PDF `incap_pdf_to_csv.py`), mapa `countryCode → tabla`, caché compartida en Firestore con TTL (`textCache`), `firestore.rules`.
+- [x] **Fase 4 — Frontend listo para Capacitor (Android):** cliente HTTP `src/lib/api.ts` con Firebase Auth anónima, eliminación total de `src/app/actions.ts` y geolocalización, `src/lib/storage.ts` + caché LRU sin data URIs, `output: 'export'` en `BUILD_TARGET=android`, `@capacitor/camera`, `@capacitor/app`.
+
+### Rediseño UI/UX "Confianza cálida" (Fases 1–5)
+- [x] **UI Fase 1 — Base visual y navegación:** tokens WCAG AA claro/oscuro, tipografía **Nunito**, `AppShell` + `BottomNav` (5 posiciones: `/today`, `/progress`, `/scan`, `/coach`, `/profile`), redirecciones (`/add`, `/portions`, `/history`, `/bmi`) y safe-area.
+- [x] **UI Fase 2 — Pantalla "Hoy":** `CalorieRing` SVG, `MacroBar`, `MealCard` con botón **Repetir** en 1 toque sin IA, `StreakChip`, `GlycemicBadge`, puntaje del día (`src/lib/score.ts` + pruebas).
+- [x] **UI Fase 3 — Escaneo unificado y `ResultSheet`:** flujo único Foto/Texto (`UnifiedScanner`), hoja inferior arrastrable (`vaul`), `HandPortionIcons`, `SourceBadge`, tarjeta bloqueada sin acceso avanzado, miniaturas `≤ 160 px` (`src/lib/thumbnail.ts` + pruebas) y gráficos semanales SVG en `/progress`.
+- [x] **UI Fase 4 — Onboarding y Perfil:** quiz retomable con reglas de seguridad (`src/lib/plan-config.ts`, `src/lib/profile.ts` + pruebas), paso *"Prueba tu primera comida"* antes del paywall, maqueta `PaywallScreen` (`NEXT_PUBLIC_PAYWALL_ENABLED=false`) y `/profile` completo.
+- [x] **UI Fase 5 — Mascota Guara, pulido y documentación:** personaje SVG original [`Mascot`](src/components/mascot.tsx), `haptic()`, confeti de primera comida, verificación matemática de contraste AA claro/oscuro, [`docs/design-system.md`](docs/design-system.md) y [`docs/gcp-sre-architecture.md`](docs/gcp-sre-architecture.md).
 
 ---
 
-## Pendientes que requieren tu acción
+## Pendientes que requieren tu decisión o acción
 
-1. **Datos oficiales INCAP:** ejecutar `api/scripts/incap_pdf_to_csv.py` sobre el PDF oficial del INCAP para generar `api/data/incap.csv` y luego correr `npm --prefix api run build:db` (reemplazando las 5 filas `DUMMY`).
-2. **Proyecto GCP & Firebase:**
-   - Habilitar **Anonymous Sign-In** en Firebase Authentication y copiar las claves públicas `NEXT_PUBLIC_FIREBASE_*` a `.env.local`.
-   - Desplegar `firestore.rules` y el servicio `/api` en Cloud Run con la Service Account teniendo `roles/aiplatform.user` y `roles/datastore.user`.
-   - Habilitar política TTL nativa de Firestore sobre el campo `expiresAt` en las colecciones `textCache` y `quotas`.
-3. **App Check / Play Integrity:** registrar la app en Firebase App Check (Play Integrity para Android, reCAPTCHA Enterprise para web) y activar `ENFORCE_APPCHECK=true` en Cloud Run.
-4. **Google Play Console:** crear la cuenta/ficha de Play Console, generar keystore de firma y ejecutar `npx cap add android && npm run build:android` en una máquina con Android SDK.
-5. **Pipeline de medicamentos–alimentos (futuro):** tus scripts (`cima_fetch.py`, `drugfood_extract.py`, `ingredients_es.txt`) quedaron resguardados en `api/scripts/drugfood/` para su extracción y validación farmacéutica/nutricional antes de publicarse.
+1. **Validación clínica (nutricionista):** validar los pisos calóricos (`1200` / `1500` kcal), ritmo máximo (`≤ 0.5 kg/sem`) en [`src/lib/plan-config.ts`](src/lib/plan-config.ts) y los pesos/umbrales del puntaje diario en [`src/lib/score.ts`](src/lib/score.ts).
+2. **Datos oficiales INCAP:** ejecutar `api/scripts/incap_pdf_to_csv.py` sobre el PDF oficial del INCAP para generar `api/data/incap.csv` y correr `npm --prefix api run build:db` (reemplazando las 5 filas `DUMMY`).
+3. **Proyecto GCP & Firebase:** seguir el runbook completo en [`docs/gcp-sre-architecture.md`](docs/gcp-sre-architecture.md) (región `us-central1`, presupuesto \$10 USD, `nutrimm-api-sa`, Cloud Run, Firestore TTL + reglas, Anonymous Sign-In, App Hosting y alertas).
+4. **Textos legales, arte final de Guara y precios del paywall:** revisar `/privacy`, `/terms`, `/about`, decidir si refinar el arte vectorial de [`Mascot`](src/components/mascot.tsx) y definir precios/planes antes de habilitar `NEXT_PUBLIC_PAYWALL_ENABLED=true`.
+5. **App Check / Play Integrity y Google Play Console:** registrar la app en Firebase App Check (Play Integrity + reCAPTCHA Enterprise), activar `ENFORCE_APPCHECK=true` en Cloud Run y compilar el AAB firmado en Android Studio (`npm run build:android`).
+6. **Pipeline de medicamentos–alimentos (futuro):** tus scripts (`cima_fetch.py`, `drugfood_extract.py`, `ingredients_es.txt`) quedaron resguardados en `api/scripts/drugfood/` para su extracción y validación farmacéutica/nutricional antes de publicarse.
 
 ---
 

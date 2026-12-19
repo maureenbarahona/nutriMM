@@ -101,19 +101,30 @@ Para usuarios ubicados en **Honduras (CST, UTC-6)**, la decisión SRE no depende
 
 ---
 
-## 4. Runbook de Publicación en `<TU_PROJECT_ID>`
+## 4. Runbook de Publicación desde GitHub (`<TU_PROJECT_ID>`)
 
-> **Prerrequisitos en tu máquina local (con Google Cloud SDK + Firebase CLI autenticados):**
-> ```bash
-> gcloud auth login
-> gcloud config set project <TU_PROJECT_ID>
-> ```
+> **Recomendado:** ejecuta estos pasos directamente en **Google Cloud Shell** (`https://shell.cloud.google.com`) o en una terminal local con `gcloud`, `git` y `node` (v20/v22+) instalados.
 
-### Paso 0 — Crear alerta de presupuesto (antes de desplegar)
+### Paso 0 — Clonar el repositorio, fijar variable de proyecto y crear presupuesto
 
-En [Google Cloud Console → Billing → Budgets & alerts](https://console.cloud.google.com/billing/budgets?project=<TU_PROJECT_ID>):
-- Presupuesto mensual: **\$10 USD** (ámbito: proyecto `<TU_PROJECT_ID>`).
-- Umbrales: **50 %**, **80 %** y **100 %** (actual y pronosticado) por correo electrónico.
+1. En **Google Cloud Console → Billing → Budgets & alerts**, crea primero un presupuesto mensual de **\$10 USD** para `<TU_PROJECT_ID>` con alertas al **50 %**, **80 %** y **100 %** (actual y pronosticado).
+2. En tu terminal o Cloud Shell, clona el repositorio y define `PROJECT_ID` una sola vez:
+
+```bash
+export PROJECT_ID="<TU_PROJECT_ID>"
+export REGION="us-central1"
+
+# Autenticar (omitir en Cloud Shell si ya iniciaste sesión)
+gcloud auth login
+gcloud config set project "$PROJECT_ID"
+
+# Clonar el repositorio oficial de NutriM&M
+git clone https://github.com/maureenbarahona/nutriMM.git
+cd nutriMM
+
+# Cambiar a la rama con Cloud Run + ADK + rediseño (usa `main` una vez fusionado el PR)
+git checkout cloudrun
+```
 
 ### Paso 1 — Habilitar únicamente las APIs necesarias
 
@@ -126,27 +137,38 @@ gcloud services enable \
   firestore.googleapis.com \
   logging.googleapis.com \
   monitoring.googleapis.com \
-  --project=<TU_PROJECT_ID>
+  --project="$PROJECT_ID"
 ```
 
-### Paso 2 — Crear Service Account de mínimo privilegio para `/api`
+### Paso 2 — Crear Service Account de mínimo privilegio (API y Cloud Build)
 
-Nunca uses la Default Compute Engine Service Account (tiene `roles/editor`).
+Nunca uses la Default Compute Engine Service Account (tiene `roles/editor`) para ejecutar el contenedor en Cloud Run.
 
 ```bash
-# 1. Crear Service Account dedicada
+# 1. Crear Service Account dedicada para Cloud Run
 gcloud iam service-accounts create nutrimm-api-sa \
   --display-name="NutriM&M Cloud Run API" \
-  --project=<TU_PROJECT_ID>
+  --project="$PROJECT_ID"
 
 # 2. Otorgar SOLO Vertex AI User y Firestore User
-gcloud projects add-iam-policy-binding <TU_PROJECT_ID> \
-  --member="serviceAccount:nutrimm-api-sa@<TU_PROJECT_ID>.iam.gserviceaccount.com" \
+gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+  --member="serviceAccount:nutrimm-api-sa@${PROJECT_ID}.iam.gserviceaccount.com" \
   --role="roles/aiplatform.user"
 
-gcloud projects add-iam-policy-binding <TU_PROJECT_ID> \
-  --member="serviceAccount:nutrimm-api-sa@<TU_PROJECT_ID>.iam.gserviceaccount.com" \
+gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+  --member="serviceAccount:nutrimm-api-sa@${PROJECT_ID}.iam.gserviceaccount.com" \
   --role="roles/datastore.user"
+
+# 3. Asegurar permisos de Cloud Build para subir imágenes a Artifact Registry y escribir logs
+PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
+for SA in "${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" "${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"; do
+  gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+    --member="serviceAccount:${SA}" \
+    --role="roles/artifactregistry.writer" >/dev/null 2>&1 || true
+  gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+    --member="serviceAccount:${SA}" \
+    --role="roles/logging.logWriter" >/dev/null 2>&1 || true
+done
 ```
 
 ### Paso 3 — Crear Artifact Registry en `us-central1` con limpieza automática
@@ -155,9 +177,9 @@ gcloud projects add-iam-policy-binding <TU_PROJECT_ID> \
 # 1. Crear repositorio Docker en us-central1
 gcloud artifacts repositories create nutrimm \
   --repository-format=docker \
-  --location=us-central1 \
+  --location="$REGION" \
   --description="Contenedores NutriM&M API" \
-  --project=<TU_PROJECT_ID>
+  --project="$PROJECT_ID"
 
 # 2. Política de limpieza: conservar solo las 3 versiones más recientes (mantiene el uso < 0.5 GB gratis)
 cat <<'EOF' > /tmp/ar-cleanup-policy.json
@@ -180,29 +202,29 @@ cat <<'EOF' > /tmp/ar-cleanup-policy.json
 EOF
 
 gcloud artifacts repositories set-cleanup-policies nutrimm \
-  --location=us-central1 \
+  --location="$REGION" \
   --policy=/tmp/ar-cleanup-policy.json \
-  --project=<TU_PROJECT_ID>
+  --project="$PROJECT_ID"
 ```
 
 ### Paso 4 — Construir y desplegar el backend `nutrimm-api` en Cloud Run
 
-> **Nota SRE:** Se usa `api/cloudbuild.yaml` desde la **raíz del repositorio** (en lugar de `gcloud run deploy --source .`) para compilar `api/Dockerfile` junto con `shared/` y generar `api/data/foods.db` (SQLite FTS5) dentro de la imagen.
+> **Nota SRE:** Se usa `api/cloudbuild.yaml` junto con `.dockerignore` desde la **raíz del repositorio** (en lugar de `gcloud run deploy --source .`) para compilar `api/Dockerfile` con `shared/` y generar `api/data/foods.db` (SQLite FTS5) enviando `< 1 MB` de contexto.  
+> **Nota sobre comas en `ALLOWED_ORIGINS`:** `gcloud` usa `,` como separador de variables por defecto; por eso se emplea el delimitador personalizado `^|^`.
 
 ```bash
-# 1. Construir imagen en Cloud Build (desde la raíz del repo)
+# 1. Construir imagen en Cloud Build (desde la raíz de nutriMM/)
 gcloud builds submit \
   --config=api/cloudbuild.yaml \
-  --project=<TU_PROJECT_ID> \
+  --project="$PROJECT_ID" \
   .
 
 # 2. Desplegar en Cloud Run (us-central1, Tier 1, scale-to-zero)
-# Reemplaza https://TU-DOMINIO-APPHOSTING.hosted.app por la URL real de Firebase App Hosting en ALLOWED_ORIGINS
 gcloud run deploy nutrimm-api \
-  --image=us-central1-docker.pkg.dev/<TU_PROJECT_ID>/nutrimm/nutrimm-api:latest \
-  --region=us-central1 \
+  --image="${REGION}-docker.pkg.dev/${PROJECT_ID}/nutrimm/nutrimm-api:latest" \
+  --region="$REGION" \
   --platform=managed \
-  --service-account=nutrimm-api-sa@<TU_PROJECT_ID>.iam.gserviceaccount.com \
+  --service-account="nutrimm-api-sa@${PROJECT_ID}.iam.gserviceaccount.com" \
   --allow-unauthenticated \
   --cpu-throttling \
   --cpu=1 \
@@ -211,38 +233,67 @@ gcloud run deploy nutrimm-api \
   --max-instances=4 \
   --concurrency=40 \
   --timeout=60 \
-  --set-env-vars="GOOGLE_GENAI_USE_VERTEXAI=true,GOOGLE_CLOUD_PROJECT=<TU_PROJECT_ID>,GOOGLE_CLOUD_LOCATION=us-central1,FIREBASE_PROJECT_ID=<TU_PROJECT_ID>,DAILY_QUOTA_LIMIT=20,ENFORCE_APPCHECK=false,MODEL_NAME=gemini-2.5-flash-lite,ALLOWED_ORIGINS=https://localhost,capacitor://localhost,http://localhost:9002" \
-  --project=<TU_PROJECT_ID>
+  --set-env-vars="^|^GOOGLE_GENAI_USE_VERTEXAI=true|GOOGLE_CLOUD_PROJECT=${PROJECT_ID}|GOOGLE_CLOUD_LOCATION=${REGION}|FIREBASE_PROJECT_ID=${PROJECT_ID}|DAILY_QUOTA_LIMIT=20|ENFORCE_APPCHECK=false|MODEL_NAME=gemini-2.5-flash-lite|ALLOWED_ORIGINS=https://localhost,capacitor://localhost,http://localhost:9002" \
+  --project="$PROJECT_ID"
 ```
 
 > Si en pruebas con fotos de alta resolución notas picos de memoria en `sharp`, sube solo `--memory=1Gi`.
 
 Verifica el despliegue:
 ```bash
-API_URL=$(gcloud run services describe nutrimm-api --region=us-central1 --format='value(status.url)' --project=<TU_PROJECT_ID>)
-curl "$API_URL/health"
+API_URL=$(gcloud run services describe nutrimm-api --region="$REGION" --format='value(status.url)' --project="$PROJECT_ID")
+echo "API_URL=$API_URL"
+curl -sS "$API_URL/health"
 ```
 
-### Paso 5 — Configurar TTL nativo en Firestore y desplegar reglas + Frontend (App Hosting)
+### Paso 5 — Crear Firestore (si no existe), habilitar TTL y desplegar reglas + Frontend (App Hosting)
 
 ```bash
-# 1. Habilitar TTL automático en textCache (limpieza gratis a los 30 días)
+# 1. (Solo si aún no existe la base default) Crear Firestore Native en single-region us-central1
+gcloud firestore databases create \
+  --location="$REGION" \
+  --type=firestore-native \
+  --project="$PROJECT_ID" || true
+
+# 2. Habilitar TTL automático en textCache (limpieza gratis a los 30 días)
 gcloud firestore fields ttls update expiresAt \
   --collection-group=textCache \
   --enable-ttl \
-  --project=<TU_PROJECT_ID>
+  --project="$PROJECT_ID"
+```
 
-# 2. Actualizar apphosting.yaml con la URL real de Cloud Run (NEXT_PUBLIC_API_BASE)
-#    y las claves públicas NEXT_PUBLIC_FIREBASE_API_KEY / NEXT_PUBLIC_FIREBASE_APP_ID
+3. En **Firebase Console → Authentication → Sign-in method**, habilita **Anónimo (Anonymous)**.
+4. En **Firebase Console → Project Settings → Your Apps (Web)**, copia tus valores públicos y edita `apphosting.yaml` localmente con:
+   - `NEXT_PUBLIC_FIREBASE_PROJECT_ID`: tu `$PROJECT_ID`
+   - `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`: `<TU_PROJECT_ID>.firebaseapp.com`
+   - `NEXT_PUBLIC_API_BASE`: el valor de `$API_URL` obtenido en el Paso 4
+   - `NEXT_PUBLIC_FIREBASE_API_KEY` y `NEXT_PUBLIC_FIREBASE_APP_ID`
+5. Despliega Firebase App Hosting y las reglas de Firestore:
 
-# 3. Validar reglas de Firestore y desplegar App Hosting + Firestore Rules
+```bash
+# Validar reglas antes de publicar
+npx -y firebase-tools@latest deploy \
+  --only firestore:rules \
+  --project "$PROJECT_ID" \
+  --dry-run
+
+# Publicar frontend (App Hosting) + reglas de Firestore
 npx -y firebase-tools@latest deploy \
   --only apphosting,firestore:rules \
-  --project <TU_PROJECT_ID> \
+  --project "$PROJECT_ID" \
   --non-interactive
 ```
 
-> **Paso final de CORS:** Una vez que Firebase App Hosting devuelva la URL pública del frontend (`https://nutrisnap--<TU_PROJECT_ID>.us-central1.hosted.app` o tu dominio personalizado), agrégala a `ALLOWED_ORIGINS` en `nutrimm-api` con `gcloud run services update nutrimm-api --region=us-central1 --update-env-vars="ALLOWED_ORIGINS=..."`.
+6. **Paso final de CORS:** toma la URL pública devuelta por Firebase App Hosting (`https://nutrisnap--<TU_PROJECT_ID>.us-central1.hosted.app` o tu dominio personalizado) y agrégala a `ALLOWED_ORIGINS` en Cloud Run:
+
+```bash
+export FRONTEND_URL="https://nutrisnap--${PROJECT_ID}.us-central1.hosted.app"
+
+gcloud run services update nutrimm-api \
+  --region="$REGION" \
+  --update-env-vars="^|^ALLOWED_ORIGINS=${FRONTEND_URL},https://localhost,capacitor://localhost,http://localhost:9002" \
+  --project="$PROJECT_ID"
+```
 
 ---
 
@@ -259,8 +310,8 @@ El backend [`api/src/middleware/logger.ts`](../api/src/middleware/logger.ts) esc
 Descarta los logs `DEBUG` de healthchecks en `_Default` log sink:
 ```bash
 gcloud logging sinks update _Default \
-  --add-exclusion="name=exclude-health-debug,description=Drop routine 200 /health logs,filter=resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"nutrimm-api\" AND severity=\"DEBUG\"" \
-  --project=<TU_PROJECT_ID>
+  --add-exclusion='name=exclude-health-debug,description=Drop routine 200 healthcheck logs,filter=resource.type="cloud_run_revision" AND resource.labels.service_name="nutrimm-api" AND severity="DEBUG"' \
+  --project="$PROJECT_ID"
 ```
 
 **Consultas útiles en Logs Explorer:**
@@ -287,7 +338,7 @@ jsonPayload.latencyMs>8000
 gcloud logging metrics create nutrimm_quota_and_auth_blocks \
   --description="Cuenta respuestas 401 y 429 en nutrimm-api" \
   --log-filter='resource.type="cloud_run_revision" AND resource.labels.service_name="nutrimm-api" AND (jsonPayload.status=429 OR jsonPayload.status=401)' \
-  --project=<TU_PROJECT_ID>
+  --project="$PROJECT_ID"
 ```
 
 ### 5.3 Uptime Check (Disponibilidad 24/7 gratis)

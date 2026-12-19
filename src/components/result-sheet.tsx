@@ -12,7 +12,6 @@ import {
   Pencil,
   RefreshCw,
   Scale,
-  Sparkles,
   X,
   AlertCircle,
   Loader2,
@@ -25,6 +24,7 @@ import { GlycemicBadge } from '@/components/glycemic-badge';
 import { HandPortionGrid } from '@/components/hand-portion-icons';
 import { SourceBadge } from '@/components/source-badge';
 import { NutrientTable } from '@/components/nutrient-table';
+import { Mascot } from '@/components/mascot';
 import { useLanguage } from '@/context/language-context';
 import { cn } from '@/lib/utils';
 
@@ -253,10 +253,8 @@ export function ResultSheet({
           <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5 space-y-5">
             {isLoading && (
               <div className="space-y-5" role="status" aria-live="polite">
-                <div className="flex flex-col items-center text-center gap-3 py-4">
-                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary-soft/60 text-primary">
-                    <Sparkles className="h-8 w-8 motion-safe:animate-pulse" aria-hidden="true" />
-                  </div>
+                <div className="flex flex-col items-center text-center gap-3 py-3">
+                  <Mascot estado="pensando" size="md" />
                   <p className="font-headline text-lg font-bold text-foreground">
                     {t('ResultSheet.loadingTitle')}
                   </p>
