@@ -105,6 +105,7 @@ export function ScanForm() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [resultsVisible, setResultsVisible] = useState(false);
+  const [errorVisible, setErrorVisible] = useState(false);
   const [location, setLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const { saveToCache } = useAnalysisCache();
   const formRef = useRef<HTMLFormElement>(null);
@@ -129,6 +130,8 @@ export function ScanForm() {
 
   useEffect(() => {
     if (state.status === 'error' && state.message) {
+      setErrorVisible(true);
+      setResultsVisible(false);
       toast({
         variant: 'destructive',
         title: t('ScanForm.analysisFailedTitle'),
@@ -136,6 +139,7 @@ export function ScanForm() {
       });
     }
     if (state.status === 'success') {
+      setErrorVisible(false);
       setResultsVisible(true);
       // Guardar el resultado en caché para futuras búsquedas de texto
       if (state.data && state.data.foodItem) {
@@ -145,14 +149,29 @@ export function ScanForm() {
   }, [state, toast, t, saveToCache]);
 
   const handleFileSelect = async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      toast({
+        variant: 'destructive',
+        title: t('ScanForm.errorTitle'),
+        description: t('Actions.imageRequired'),
+      });
+      return;
+    }
+
     setIsProcessing(true);
     setPreviewUrl(null);
     setResultsVisible(false); // Limpia resultados previos al cambiar imagen
+    setErrorVisible(false); // Limpia errores previos al cambiar imagen
     try {
       const dataUri = await fileToDataUri(file, { maxSizeMB: 0.7 });
       setPreviewUrl(dataUri);
     } catch (error) {
       console.error("Error processing file:", error);
+      toast({
+        variant: 'destructive',
+        title: t('ScanForm.errorTitle'),
+        description: t('Actions.unexpectedError'),
+      });
     } finally {
       setIsProcessing(false);
     }
@@ -176,7 +195,7 @@ export function ScanForm() {
         </CardContent>
       </Card>
       
-      {state.status === 'error' && state.message && (
+      {errorVisible && state.status === 'error' && state.message && (
         <Alert variant="destructive" className="mt-6">
           <AlertTitle>{t('ScanForm.errorTitle')}</AlertTitle>
           <AlertDescription>{t(state.message, state.messageValues)}</AlertDescription>

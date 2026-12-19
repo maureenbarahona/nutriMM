@@ -132,7 +132,11 @@
     "textAnalysisError": "AI could not analyze the food name. Please try another one or enter manually.",
     "textAnalysisSuccess": "Nutrients populated for {foodName}.",
     "foodNameRequired": "Please enter a food name to analyze.",
-    "foodNotFound": "Food not registered: {foodItem}"
+    "foodNotFound": "Food not registered: {foodItem}",
+    "missingApiKey": "GEMINI_API_KEY is not configured on the server (.env.local for local dev or Secret Manager in Firebase App Hosting).",
+    "invalidApiKey": "The Gemini API key is invalid or unauthorized. Please check GEMINI_API_KEY.",
+    "rateLimitError": "AI request rate limit reached. Please try again in a moment.",
+    "serviceUnavailable": "The AI service is temporarily unavailable. Please try again."
   },
   "LanguageSwitcher": {
     "label": "Language"

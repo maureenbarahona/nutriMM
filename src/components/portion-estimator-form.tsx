@@ -24,6 +24,7 @@ export function PortionEstimatorForm() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [resultsVisible, setResultsVisible] = useState(false);
+  const [errorVisible, setErrorVisible] = useState(false);
   const [location, setLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const { saveToCache } = useAnalysisCache();
   const { toast } = useToast();
@@ -47,6 +48,8 @@ export function PortionEstimatorForm() {
 
   useEffect(() => {
     if (state.status === 'error' && state.message) {
+      setErrorVisible(true);
+      setResultsVisible(false);
       toast({
         variant: 'destructive',
         title: t('ScanForm.analysisFailedTitle'),
@@ -54,6 +57,7 @@ export function PortionEstimatorForm() {
       });
     }
     if (state.status === 'success') {
+      setErrorVisible(false);
       setResultsVisible(true);
       // Guardar el perfil nutricional base (100g) en la caché
       // Nota: PortionAnalysis tiene nutrientes totales, pero podemos guardar el perfil
@@ -73,9 +77,19 @@ export function PortionEstimatorForm() {
   }, [state, toast, t, saveToCache]);
 
   const handleFileSelect = async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      toast({
+        variant: 'destructive',
+        title: t('ScanForm.errorTitle'),
+        description: t('Actions.imageRequired'),
+      });
+      return;
+    }
+
     setIsProcessing(true);
     setPreviewUrl(null);
     setResultsVisible(false); // Limpia la "caché" visual al cambiar imagen
+    setErrorVisible(false);
     
     try {
       const dataUri = await fileToDataUri(file, { maxSizeMB: 0.7 });
@@ -102,7 +116,7 @@ export function PortionEstimatorForm() {
             <div className="relative">
               <FileUploader onFileSelect={handleFileSelect} previewUrl={previewUrl} disabled={isPending || isProcessing} />
               
-              {state.status === 'error' && state.message && (
+              {errorVisible && state.status === 'error' && state.message && (
                 <div className="absolute top-1/2 right-4 -translate-y-1/2 z-20 max-w-[200px] animate-in fade-in zoom-in duration-300">
                    <Alert variant="destructive" className="shadow-xl border-2">
                     <AlertTitle className="text-xs font-bold">{t('ScanForm.errorTitle')}</AlertTitle>

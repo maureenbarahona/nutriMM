@@ -132,7 +132,11 @@
     "textAnalysisError": "La IA no pudo analizar el nombre del alimento. Por favor, intente con otro o ingrese manualmente.",
     "textAnalysisSuccess": "Nutrientes autocompletados para {foodName}.",
     "foodNameRequired": "Por favor, ingrese un nombre de alimento para analizar.",
-    "foodNotFound": "Alimento no registrado: {foodItem}"
+    "foodNotFound": "Alimento no registrado: {foodItem}",
+    "missingApiKey": "Falta configurar GEMINI_API_KEY en el servidor (.env.local en desarrollo o Secret Manager en Firebase App Hosting).",
+    "invalidApiKey": "La clave de API de Gemini no es válida o no tiene permisos. Verifica GEMINI_API_KEY.",
+    "rateLimitError": "Se alcanzó el límite temporal de solicitudes a la IA. Intenta de nuevo en unos momentos.",
+    "serviceUnavailable": "El servicio de IA no está disponible temporalmente. Intenta nuevamente."
   },
   "LanguageSwitcher": {
     "label": "Idioma"
