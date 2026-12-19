@@ -1,6 +1,6 @@
 # Build NutriM&M API container from repository root (bundles shared/ + SQLite FTS5 foods.db)
 # Usage (from repository root):
-#   gcloud builds submit --config api/cloudbuild.yaml --project studio-7391090817-b9413 .
+#   gcloud builds submit --config api/cloudbuild.yaml --project <TU_PROJECT_ID> .
 
 substitutions:
   _REGION: us-central1

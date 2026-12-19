@@ -1,16 +1,17 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { isSameDay, parseISO, subDays } from 'date-fns';
-import { Camera, Sparkles } from 'lucide-react';
+import { ArrowRight, Camera, Sparkles } from 'lucide-react';
 import { useFoodLog } from '@/hooks/use-food-log';
+import { useUserProfile } from '@/hooks/use-user-profile';
 import { useLanguage } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
 import {
   calculateDailyScore,
   calculateDayTotals,
   calculateStreakDays,
-  DEFAULT_DAILY_GOALS,
   selectGuaraHabitTip,
 } from '@/lib/score';
 import { CalorieRing } from '@/components/calorie-ring';
@@ -26,6 +27,7 @@ import type { FoodLogItem } from '@/lib/types';
 
 export default function TodayPage() {
   const { log, repeatFoodItem, removeFoodItem, isLoaded } = useFoodLog();
+  const { profile, dailyGoals, isLoaded: profileLoaded } = useUserProfile();
   const { t } = useLanguage();
   const { toast } = useToast();
   const [dayOffset, setDayOffset] = useState<0 | 1>(0); // 0 = today, 1 = yesterday
@@ -42,8 +44,8 @@ export default function TodayPage() {
 
   const totals = useMemo(() => calculateDayTotals(dayItems), [dayItems]);
   const scoreResult = useMemo(
-    () => calculateDailyScore(dayItems, DEFAULT_DAILY_GOALS),
-    [dayItems]
+    () => calculateDailyScore(dayItems, dailyGoals),
+    [dayItems, dailyGoals]
   );
   const streakDays = useMemo(() => (isLoaded ? calculateStreakDays(log) : 0), [log, isLoaded]);
   const tipKey = useMemo(() => selectGuaraHabitTip(dayItems, totals), [dayItems, totals]);
@@ -110,8 +112,19 @@ export default function TodayPage() {
         </div>
       </header>
 
+      {/* Optional gentle prompt to personalize plan if onboarding not completed */}
+      {profileLoaded && !profile && (
+        <Link
+          href="/onboarding"
+          className="flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-primary/25 bg-primary-soft/40 px-4 py-3 text-sm font-bold text-foreground transition-colors hover:bg-primary-soft/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span>{t('TodayPage.personalizePlanPrompt')}</span>
+          <ArrowRight className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
+        </Link>
+      )}
+
       {/* 2. Calorie Ring */}
-      <CalorieRing consumed={totals.calories} goal={DEFAULT_DAILY_GOALS.calories} />
+      <CalorieRing consumed={totals.calories} goal={dailyGoals.calories} />
 
       {/* 3. Macros (Protein, Carbs, Fat) + Fiber */}
       <Card className="rounded-2xl border-border shadow-sm">
@@ -120,19 +133,19 @@ export default function TodayPage() {
             <MacroBar
               label={t('TodayPage.protein')}
               value={totals.protein}
-              goal={DEFAULT_DAILY_GOALS.protein}
+              goal={dailyGoals.protein}
               barClassName="bg-primary"
             />
             <MacroBar
               label={t('TodayPage.carbs')}
               value={totals.carbs}
-              goal={DEFAULT_DAILY_GOALS.carbs}
+              goal={dailyGoals.carbs}
               barClassName="bg-accent"
             />
             <MacroBar
               label={t('TodayPage.fat')}
               value={totals.fat}
-              goal={DEFAULT_DAILY_GOALS.fat}
+              goal={dailyGoals.fat}
               barClassName="bg-guara"
             />
           </div>
@@ -140,7 +153,7 @@ export default function TodayPage() {
             <MacroBar
               label={t('TodayPage.fiber')}
               value={totals.fiber}
-              goal={DEFAULT_DAILY_GOALS.fiber}
+              goal={dailyGoals.fiber}
               barClassName="bg-ig-low"
             />
           </div>

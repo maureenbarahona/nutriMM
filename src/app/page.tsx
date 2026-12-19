@@ -9,6 +9,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useLanguage } from '@/context/language-context';
 import { isNativeMobile } from '@/lib/camera';
+import { loadUserProfile } from '@/lib/profile';
 import { ArrowRight, Sparkles, Cloud, Brain, Activity } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 
@@ -19,7 +20,8 @@ export default function LandingPage() {
 
   useEffect(() => {
     if (isNativeMobile()) {
-      router.replace('/today');
+      const profile = loadUserProfile();
+      router.replace(profile?.onboardingCompleted ? '/today' : '/onboarding');
     }
   }, [router]);
 

@@ -54,7 +54,7 @@ flowchart TB
         QUOTA --> MATH
     end
 
-    subgraph GCP["Google Cloud Platform — studio-7391090817-b9413 (us-central1)"]
+    subgraph GCP["Google Cloud Platform — <TU_PROJECT_ID> (us-central1)"]
         VAI["Vertex AI (gemini-2.5-flash-lite vía ADC)"]
         FS["Cloud Firestore (quotas + textCache TTL 30d)"]
         MON["Cloud Monitoring (Uptime + 5xx + p95 + 429 + Budget)"]
@@ -201,11 +201,11 @@ Edita `api/.env`:
   ```env
   PORT=8080
   ALLOWED_ORIGINS=http://localhost:9002,https://localhost,capacitor://localhost
-  FIREBASE_PROJECT_ID=studio-7391090817-b9413
+  FIREBASE_PROJECT_ID=<TU_PROJECT_ID>
   DAILY_QUOTA_LIMIT=20
   ENFORCE_APPCHECK=false
   GOOGLE_GENAI_USE_VERTEXAI=true
-  GOOGLE_CLOUD_PROJECT=studio-7391090817-b9413
+  GOOGLE_CLOUD_PROJECT=<TU_PROJECT_ID>
   GOOGLE_CLOUD_LOCATION=us-central1
   MODEL_NAME=gemini-2.5-flash-lite
   ```
@@ -270,7 +270,7 @@ Abre `http://localhost:9002` en tu navegador.
 | `NEXT_PUBLIC_API_BASE` | URL base del backend en Cloud Run (por defecto `http://localhost:8080`) |
 | `NEXT_PUBLIC_FIREBASE_API_KEY` | API Key pública de tu Web App en Firebase (Auth anónima; sin secretos) |
 | `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | Dominio Auth de Firebase (`<project>.firebaseapp.com`) |
-| `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | ID del proyecto Firebase (`studio-7391090817-b9413`) |
+| `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | ID del proyecto Firebase (`<TU_PROJECT_ID>`) |
 | `NEXT_PUBLIC_FIREBASE_APP_ID` | App ID pública de tu Web App en Firebase |
 | `CAPACITOR_APP_ID` | *(Opcional)* `applicationId` de Android para Capacitor (por defecto `com.nutrimm.app`) |
 
@@ -331,7 +331,7 @@ Toda la arquitectura de producción, selección de región para Honduras (**`us-
 Archivos clave de despliegue:
 - [`api/cloudbuild.yaml`](api/cloudbuild.yaml) y [`api/Dockerfile`](api/Dockerfile): construyen el backend con `shared/` y `foods.db` (SQLite FTS5) embebida.
 - [`apphosting.yaml`](apphosting.yaml) y [`firebase.json`](firebase.json): configuración de Firebase App Hosting (`nutrisnap`, `minInstances: 0`, `maxInstances: 2`, `512 MiB`, sin secretos `GEMINI_API_KEY`).
-- [`firestore.rules`](firestore.rules): reglas de seguridad desplegadas junto a App Hosting mediante `npx -y firebase-tools@latest deploy --only apphosting,firestore:rules --project studio-7391090817-b9413 --non-interactive`.
+- [`firestore.rules`](firestore.rules): reglas de seguridad desplegadas junto a App Hosting mediante `npx -y firebase-tools@latest deploy --only apphosting,firestore:rules --project <TU_PROJECT_ID> --non-interactive`.
 
 ---
 

@@ -1,6 +1,6 @@
 # Arquitectura GCP, Optimización de Costos y SRE — NutriM&M
 
-> **Proyecto GCP / Firebase:** `studio-7391090817-b9413`  
+> **Proyecto GCP / Firebase:** `<TU_PROJECT_ID>`  
 > **Región principal recomendada (desde Honduras):** `us-central1` (Iowa, EE. UU. — Tier 1)  
 > **App Hosting Backend ID:** `nutrisnap`  
 > **Objetivo SRE:** Máxima confiabilidad y observabilidad real operando **dentro del Free Tier de GCP** o por debajo de **\$1–\$5 USD/mes** en tráfico inicial.
@@ -101,18 +101,18 @@ Para usuarios ubicados en **Honduras (CST, UTC-6)**, la decisión SRE no depende
 
 ---
 
-## 4. Runbook de Publicación en `studio-7391090817-b9413`
+## 4. Runbook de Publicación en `<TU_PROJECT_ID>`
 
 > **Prerrequisitos en tu máquina local (con Google Cloud SDK + Firebase CLI autenticados):**
 > ```bash
 > gcloud auth login
-> gcloud config set project studio-7391090817-b9413
+> gcloud config set project <TU_PROJECT_ID>
 > ```
 
 ### Paso 0 — Crear alerta de presupuesto (antes de desplegar)
 
-En [Google Cloud Console → Billing → Budgets & alerts](https://console.cloud.google.com/billing/budgets?project=studio-7391090817-b9413):
-- Presupuesto mensual: **\$10 USD** (ámbito: proyecto `studio-7391090817-b9413`).
+En [Google Cloud Console → Billing → Budgets & alerts](https://console.cloud.google.com/billing/budgets?project=<TU_PROJECT_ID>):
+- Presupuesto mensual: **\$10 USD** (ámbito: proyecto `<TU_PROJECT_ID>`).
 - Umbrales: **50 %**, **80 %** y **100 %** (actual y pronosticado) por correo electrónico.
 
 ### Paso 1 — Habilitar únicamente las APIs necesarias
@@ -126,7 +126,7 @@ gcloud services enable \
   firestore.googleapis.com \
   logging.googleapis.com \
   monitoring.googleapis.com \
-  --project=studio-7391090817-b9413
+  --project=<TU_PROJECT_ID>
 ```
 
 ### Paso 2 — Crear Service Account de mínimo privilegio para `/api`
@@ -137,15 +137,15 @@ Nunca uses la Default Compute Engine Service Account (tiene `roles/editor`).
 # 1. Crear Service Account dedicada
 gcloud iam service-accounts create nutrimm-api-sa \
   --display-name="NutriM&M Cloud Run API" \
-  --project=studio-7391090817-b9413
+  --project=<TU_PROJECT_ID>
 
 # 2. Otorgar SOLO Vertex AI User y Firestore User
-gcloud projects add-iam-policy-binding studio-7391090817-b9413 \
-  --member="serviceAccount:nutrimm-api-sa@studio-7391090817-b9413.iam.gserviceaccount.com" \
+gcloud projects add-iam-policy-binding <TU_PROJECT_ID> \
+  --member="serviceAccount:nutrimm-api-sa@<TU_PROJECT_ID>.iam.gserviceaccount.com" \
   --role="roles/aiplatform.user"
 
-gcloud projects add-iam-policy-binding studio-7391090817-b9413 \
-  --member="serviceAccount:nutrimm-api-sa@studio-7391090817-b9413.iam.gserviceaccount.com" \
+gcloud projects add-iam-policy-binding <TU_PROJECT_ID> \
+  --member="serviceAccount:nutrimm-api-sa@<TU_PROJECT_ID>.iam.gserviceaccount.com" \
   --role="roles/datastore.user"
 ```
 
@@ -157,7 +157,7 @@ gcloud artifacts repositories create nutrimm \
   --repository-format=docker \
   --location=us-central1 \
   --description="Contenedores NutriM&M API" \
-  --project=studio-7391090817-b9413
+  --project=<TU_PROJECT_ID>
 
 # 2. Política de limpieza: conservar solo las 3 versiones más recientes (mantiene el uso < 0.5 GB gratis)
 cat <<'EOF' > /tmp/ar-cleanup-policy.json
@@ -182,7 +182,7 @@ EOF
 gcloud artifacts repositories set-cleanup-policies nutrimm \
   --location=us-central1 \
   --policy=/tmp/ar-cleanup-policy.json \
-  --project=studio-7391090817-b9413
+  --project=<TU_PROJECT_ID>
 ```
 
 ### Paso 4 — Construir y desplegar el backend `nutrimm-api` en Cloud Run
@@ -193,16 +193,16 @@ gcloud artifacts repositories set-cleanup-policies nutrimm \
 # 1. Construir imagen en Cloud Build (desde la raíz del repo)
 gcloud builds submit \
   --config=api/cloudbuild.yaml \
-  --project=studio-7391090817-b9413 \
+  --project=<TU_PROJECT_ID> \
   .
 
 # 2. Desplegar en Cloud Run (us-central1, Tier 1, scale-to-zero)
 # Reemplaza https://TU-DOMINIO-APPHOSTING.hosted.app por la URL real de Firebase App Hosting en ALLOWED_ORIGINS
 gcloud run deploy nutrimm-api \
-  --image=us-central1-docker.pkg.dev/studio-7391090817-b9413/nutrimm/nutrimm-api:latest \
+  --image=us-central1-docker.pkg.dev/<TU_PROJECT_ID>/nutrimm/nutrimm-api:latest \
   --region=us-central1 \
   --platform=managed \
-  --service-account=nutrimm-api-sa@studio-7391090817-b9413.iam.gserviceaccount.com \
+  --service-account=nutrimm-api-sa@<TU_PROJECT_ID>.iam.gserviceaccount.com \
   --allow-unauthenticated \
   --cpu-throttling \
   --cpu=1 \
@@ -211,15 +211,15 @@ gcloud run deploy nutrimm-api \
   --max-instances=4 \
   --concurrency=40 \
   --timeout=60 \
-  --set-env-vars="GOOGLE_GENAI_USE_VERTEXAI=true,GOOGLE_CLOUD_PROJECT=studio-7391090817-b9413,GOOGLE_CLOUD_LOCATION=us-central1,FIREBASE_PROJECT_ID=studio-7391090817-b9413,DAILY_QUOTA_LIMIT=20,ENFORCE_APPCHECK=false,MODEL_NAME=gemini-2.5-flash-lite,ALLOWED_ORIGINS=https://localhost,capacitor://localhost,http://localhost:9002" \
-  --project=studio-7391090817-b9413
+  --set-env-vars="GOOGLE_GENAI_USE_VERTEXAI=true,GOOGLE_CLOUD_PROJECT=<TU_PROJECT_ID>,GOOGLE_CLOUD_LOCATION=us-central1,FIREBASE_PROJECT_ID=<TU_PROJECT_ID>,DAILY_QUOTA_LIMIT=20,ENFORCE_APPCHECK=false,MODEL_NAME=gemini-2.5-flash-lite,ALLOWED_ORIGINS=https://localhost,capacitor://localhost,http://localhost:9002" \
+  --project=<TU_PROJECT_ID>
 ```
 
 > Si en pruebas con fotos de alta resolución notas picos de memoria en `sharp`, sube solo `--memory=1Gi`.
 
 Verifica el despliegue:
 ```bash
-API_URL=$(gcloud run services describe nutrimm-api --region=us-central1 --format='value(status.url)' --project=studio-7391090817-b9413)
+API_URL=$(gcloud run services describe nutrimm-api --region=us-central1 --format='value(status.url)' --project=<TU_PROJECT_ID>)
 curl "$API_URL/health"
 ```
 
@@ -230,7 +230,7 @@ curl "$API_URL/health"
 gcloud firestore fields ttls update expiresAt \
   --collection-group=textCache \
   --enable-ttl \
-  --project=studio-7391090817-b9413
+  --project=<TU_PROJECT_ID>
 
 # 2. Actualizar apphosting.yaml con la URL real de Cloud Run (NEXT_PUBLIC_API_BASE)
 #    y las claves públicas NEXT_PUBLIC_FIREBASE_API_KEY / NEXT_PUBLIC_FIREBASE_APP_ID
@@ -238,11 +238,11 @@ gcloud firestore fields ttls update expiresAt \
 # 3. Validar reglas de Firestore y desplegar App Hosting + Firestore Rules
 npx -y firebase-tools@latest deploy \
   --only apphosting,firestore:rules \
-  --project studio-7391090817-b9413 \
+  --project <TU_PROJECT_ID> \
   --non-interactive
 ```
 
-> **Paso final de CORS:** Una vez que Firebase App Hosting devuelva la URL pública del frontend (`https://nutrisnap--studio-7391090817-b9413.us-central1.hosted.app` o tu dominio personalizado), agrégala a `ALLOWED_ORIGINS` en `nutrimm-api` con `gcloud run services update nutrimm-api --region=us-central1 --update-env-vars="ALLOWED_ORIGINS=..."`.
+> **Paso final de CORS:** Una vez que Firebase App Hosting devuelva la URL pública del frontend (`https://nutrisnap--<TU_PROJECT_ID>.us-central1.hosted.app` o tu dominio personalizado), agrégala a `ALLOWED_ORIGINS` en `nutrimm-api` con `gcloud run services update nutrimm-api --region=us-central1 --update-env-vars="ALLOWED_ORIGINS=..."`.
 
 ---
 
@@ -260,7 +260,7 @@ Descarta los logs `DEBUG` de healthchecks en `_Default` log sink:
 ```bash
 gcloud logging sinks update _Default \
   --add-exclusion="name=exclude-health-debug,description=Drop routine 200 /health logs,filter=resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"nutrimm-api\" AND severity=\"DEBUG\"" \
-  --project=studio-7391090817-b9413
+  --project=<TU_PROJECT_ID>
 ```
 
 **Consultas útiles en Logs Explorer:**
@@ -287,7 +287,7 @@ jsonPayload.latencyMs>8000
 gcloud logging metrics create nutrimm_quota_and_auth_blocks \
   --description="Cuenta respuestas 401 y 429 en nutrimm-api" \
   --log-filter='resource.type="cloud_run_revision" AND resource.labels.service_name="nutrimm-api" AND (jsonPayload.status=429 OR jsonPayload.status=401)' \
-  --project=studio-7391090817-b9413
+  --project=<TU_PROJECT_ID>
 ```
 
 ### 5.3 Uptime Check (Disponibilidad 24/7 gratis)
@@ -317,7 +317,7 @@ Configura un **HTTP Uptime Check** cada **5 minutos** sobre `https://<TU-CLOUD-R
 
 ## 6. Checklist SRE antes de abrir tráfico público
 
-- [ ] Plan **Blaze** activo en `studio-7391090817-b9413` con **Billing Budget de \$10 USD** creado.
+- [ ] Plan **Blaze** activo en `<TU_PROJECT_ID>` con **Billing Budget de \$10 USD** creado.
 - [ ] **Anonymous Sign-In** habilitado en Firebase Authentication.
 - [ ] **Firestore** creado en single-region **`us-central1`** + reglas `firestore.rules` desplegadas + TTL en `textCache.expiresAt`.
 - [ ] **`nutrimm-api-sa`** creada con solo `roles/aiplatform.user` y `roles/datastore.user`.

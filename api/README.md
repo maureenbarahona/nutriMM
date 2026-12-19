@@ -56,7 +56,7 @@ gcloud run deploy nutrimm-api \
   --timeout 60 \
   --cpu 1 \
   --memory 1Gi \
-  --set-env-vars "GOOGLE_GENAI_USE_VERTEXAI=true,GOOGLE_CLOUD_PROJECT=studio-7391090817-b9413,GOOGLE_CLOUD_LOCATION=us-central1,FIREBASE_PROJECT_ID=studio-7391090817-b9413,DAILY_QUOTA_LIMIT=20,ENFORCE_APPCHECK=false,MODEL_NAME=gemini-2.5-flash-lite,ALLOWED_ORIGINS=https://localhost,capacitor://localhost"
+  --set-env-vars "GOOGLE_GENAI_USE_VERTEXAI=true,GOOGLE_CLOUD_PROJECT=<TU_PROJECT_ID>,GOOGLE_CLOUD_LOCATION=us-central1,FIREBASE_PROJECT_ID=<TU_PROJECT_ID>,DAILY_QUOTA_LIMIT=20,ENFORCE_APPCHECK=false,MODEL_NAME=gemini-2.5-flash-lite,ALLOWED_ORIGINS=https://localhost,capacitor://localhost"
 ```
 
 > Si se usa `Dockerfile` explícito en lugar de buildpacks, construye con `gcloud builds submit --config` o `docker build -f api/Dockerfile -t gcr.io/<PROJECT_ID>/nutrimm-api .` y despliega con `--image`.
