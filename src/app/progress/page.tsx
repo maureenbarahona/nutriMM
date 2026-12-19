@@ -1,6 +1,7 @@
 'use client';
 
 import { HistoryClientPage } from '@/components/history-client-page';
+import { WeeklyProgressCharts } from '@/components/weekly-progress-charts';
 import { useLanguage } from '@/context/language-context';
 
 export default function ProgressPage() {
@@ -14,6 +15,7 @@ export default function ProgressPage() {
         </h1>
         <p className="text-base text-muted-foreground">{t('ProgressPage.subtitle')}</p>
       </header>
+      <WeeklyProgressCharts />
       <HistoryClientPage />
     </div>
   );
