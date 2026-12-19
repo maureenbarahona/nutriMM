@@ -1,0 +1,17 @@
+# Keep Cloud Build / Docker context tiny (< 1 MB instead of 600+ MB)
+.git
+.gitignore
+node_modules
+api/node_modules
+.next
+out
+android
+api/dist
+.env
+.env.*
+api/.env
+api/.env.*
+*.log
+docs
+tests
+README.md

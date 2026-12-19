@@ -1,14 +1,14 @@
+import type { NextConfig } from 'next';
 
-import type {NextConfig} from 'next';
+const isAndroidExport = process.env.BUILD_TARGET === 'android';
 
 const nextConfig: NextConfig = {
+  ...(isAndroidExport ? { output: 'export', trailingSlash: true } : {}),
   typescript: {
     ignoreBuildErrors: false,
   },
-  eslint: {
-    ignoreDuringBuilds: false,
-  },
   images: {
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: 'https',
@@ -29,18 +29,7 @@ const nextConfig: NextConfig = {
         pathname: '/**',
       },
     ],
-    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
-    imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
   },
-  experimental: {
-    serverActions: {
-      bodySizeLimit: '10mb',
-    },
-  },
-  allowedDevOrigins: [
-    '6000-firebase-studio-1769530943475.cluster-hlmk2l2htragyudeyf6f3tzsi6.cloudworkstations.dev',
-    '*.cloudworkstations.dev'
-  ],
 };
 
 export default nextConfig;

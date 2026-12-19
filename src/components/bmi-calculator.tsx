@@ -9,7 +9,7 @@ import { Checkbox } from './ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { useLanguage } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
-import { calculateBMIAction } from '@/app/actions';
+import { calculateBmiApi } from '@/lib/api';
 import { Loader2, Calculator, Info, CheckCircle2, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { MALE_AVATAR_SVG, FEMALE_AVATAR_SVG } from '@/lib/constants';
@@ -45,17 +45,17 @@ export function BMICalculator() {
         const bmiValue = weightKg / ((heightCm / 100) ** 2);
 
         try {
-            const actionResult = await calculateBMIAction(
-                bmiValue, 
-                age, 
-                gender, 
-                weightKg, 
-                heightCm, 
+            const actionResult = await calculateBmiApi({
+                bmi: bmiValue,
+                age,
+                gender,
+                weight: weightKg,
+                height: heightCm,
                 activityLevel,
                 isPregnant,
                 isBreastfeeding,
-                locale
-            );
+                locale: locale === 'en' ? 'en' : 'es',
+            });
 
             if (actionResult.data) {
                 setResult({

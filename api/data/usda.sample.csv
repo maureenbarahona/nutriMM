@@ -1,0 +1,3 @@
+id,country_table,name_local,name_en,aliases,category,kcal,protein,fat,carbs,fiber,sugar,sodium,calcium,iron,zinc,vitamin_a,vitamin_c,potassium,water_pct,glycemic_index,source_ref
+USDA-DUMMY-001,USDA,Manzana cruda con cáscara (DUMMY),Raw apple with skin (DUMMY),manzana;apple;manzana roja,Fruits,52,0.3,0.2,13.8,2.4,10.4,1,6,0.1,0.04,3,4.6,107,85.6,36,DUMMY - Reemplazar con CSV oficial USDA FoodData Central
+USDA-DUMMY-002,USDA,Pechuga de pollo a la plancha (DUMMY),Grilled chicken breast (DUMMY),pollo;pechuga;chicken breast,Poultry,165,31.0,3.6,0,0,0,74,15,1.0,1.0,6,0,256,65.3,,DUMMY - Reemplazar con CSV oficial USDA FoodData Central

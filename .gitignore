@@ -2,6 +2,9 @@
 
 # dependencies
 /node_modules
+/api/node_modules
+/api/dist
+/api/data/*.db
 /.pnp
 .pnp.*
 .yarn/*
@@ -39,6 +42,8 @@ next-env.d.ts
 
 .genkit/*
 .env*
+!.env.example
+!api/.env.example
 
 # firebase
 firebase-debug.log

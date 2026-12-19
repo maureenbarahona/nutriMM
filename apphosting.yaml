@@ -1,15 +1,43 @@
-# Settings to manage and configure a Firebase App Hosting backend.
+# Settings to manage and configure a Firebase App Hosting backend (Next.js frontend).
 # https://firebase.google.com/docs/app-hosting/configure
+#
+# Cost-optimized SRE profile:
+# - Frontend no longer runs Genkit/AI (all AI calls run on Cloud Run /api via Vertex AI ADC).
+# - Scales to 0 when idle; capped at 2 instances and 512 MiB RAM to stay within Free Tier.
 
 runConfig:
   cpu: 1
-  memoryMiB: 1024
+  memoryMiB: 512
   minInstances: 0
-  maxInstances: 4
+  maxInstances: 2
   concurrency: 80
 
 env:
-  - variable: GEMINI_API_KEY
-    secret: GEMINI_API_KEY
+  - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+    value: <TU_PROJECT_ID>
     availability:
+      - BUILD
       - RUNTIME
+  - variable: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+    value: <TU_PROJECT_ID>.firebaseapp.com
+    availability:
+      - BUILD
+      - RUNTIME
+  # Set NEXT_PUBLIC_API_BASE after deploying Cloud Run `nutrimm-api`:
+  # - variable: NEXT_PUBLIC_API_BASE
+  #   value: https://nutrimm-api-XXXXXXXXXX-uc.a.run.app
+  #   availability:
+  #     - BUILD
+  #     - RUNTIME
+  #
+  # Public Firebase Web App config (not secrets; copy from Firebase Console > Project Settings > Your Apps):
+  # - variable: NEXT_PUBLIC_FIREBASE_API_KEY
+  #   value: <your-firebase-web-api-key>
+  #   availability:
+  #     - BUILD
+  #     - RUNTIME
+  # - variable: NEXT_PUBLIC_FIREBASE_APP_ID
+  #   value: <your-firebase-web-app-id>
+  #   availability:
+  #     - BUILD
+  #     - RUNTIME
