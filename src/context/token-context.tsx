@@ -11,14 +11,12 @@ const TokenContext = createContext<TokenContextType | undefined>(undefined);
 
 export function TokenProvider({ children }: { children: ReactNode }) {
   const [isAuthorized, setIsAuthorized] = useState(false);
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     const saved = localStorage.getItem('nutrimm-auth');
     if (saved === 'true') {
       setIsAuthorized(true);
     }
-    setMounted(true);
   }, []);
 
   const authorize = (token: string) => {
@@ -29,8 +27,6 @@ export function TokenProvider({ children }: { children: ReactNode }) {
     }
     return false;
   };
-
-  if (!mounted) return null;
 
   return (
     <TokenContext.Provider value={{ isAuthorized, authorize }}>

@@ -47,7 +47,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         for (const k of keys) {
             result = result[k];
         }
-    } catch(e) {
+    } catch {
         result = undefined;
     }
 
@@ -58,7 +58,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
             for (const k of keys) {
                 result = result[k];
             }
-        } catch (e) {
+        } catch {
             return key;
         }
     }

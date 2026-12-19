@@ -55,7 +55,6 @@ function FormContent({
   locale: string;
 }) {
   const { pending } = useFormStatus();
-  const { t } = useLanguage();
 
   return (
     <>

@@ -8,6 +8,7 @@ import { Slider } from './ui/slider';
 import { Checkbox } from './ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { useLanguage } from '@/context/language-context';
+import { useToast } from '@/hooks/use-toast';
 import { calculateBMIAction } from '@/app/actions';
 import { Loader2, Calculator, Info, CheckCircle2, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -19,6 +20,7 @@ type ActivityLevel = 'sedentary' | 'moderate' | 'active';
 
 export function BMICalculator() {
     const { t, locale } = useLanguage();
+    const { toast } = useToast();
     const [unitSystem, setUnitSystem] = useState<UnitSystem>('metric');
     const [gender, setGender] = useState<Gender>('male');
     const [activityLevel, setActivityLevel] = useState<ActivityLevel>('moderate');
@@ -41,28 +43,44 @@ export function BMICalculator() {
         }
 
         const bmiValue = weightKg / ((heightCm / 100) ** 2);
-        
-        const actionResult = await calculateBMIAction(
-            bmiValue, 
-            age, 
-            gender, 
-            weightKg, 
-            heightCm, 
-            activityLevel,
-            isPregnant,
-            isBreastfeeding,
-            locale
-        );
-        
-        if (actionResult.data) {
-            setResult({
-                bmi: bmiValue,
-                status: actionResult.data.status,
-                indications: actionResult.data.medicalIndications,
-                calories: actionResult.data.estimatedDailyCalories
+
+        try {
+            const actionResult = await calculateBMIAction(
+                bmiValue, 
+                age, 
+                gender, 
+                weightKg, 
+                heightCm, 
+                activityLevel,
+                isPregnant,
+                isBreastfeeding,
+                locale
+            );
+
+            if (actionResult.data) {
+                setResult({
+                    bmi: bmiValue,
+                    status: actionResult.data.status,
+                    indications: actionResult.data.medicalIndications,
+                    calories: actionResult.data.estimatedDailyCalories
+                });
+            } else if (actionResult.error) {
+                toast({
+                    variant: 'destructive',
+                    title: t('ScanForm.analysisFailedTitle'),
+                    description: t(actionResult.error),
+                });
+            }
+        } catch (error) {
+            console.error('Calculate BMI Error:', error);
+            toast({
+                variant: 'destructive',
+                title: t('ScanForm.analysisFailedTitle'),
+                description: t('Actions.unexpectedError'),
             });
+        } finally {
+            setIsCalculating(false);
         }
-        setIsCalculating(false);
     };
 
     const toggleUnits = (system: UnitSystem) => {

@@ -72,19 +72,29 @@ export function ManualEntryForm() {
     // 2. Si no está en caché, analizar con IA
     setIsAnalyzing(true);
     setAnalysisResult(null);
-    const result = await analyzeTextAction(foodName, location, locale);
-    setIsAnalyzing(false);
+    try {
+      const result = await analyzeTextAction(foodName, location, locale);
 
-    if (result.status === 'error') {
-      toast({
-        variant: 'destructive',
-        title: t('ScanForm.analysisFailedTitle'),
-        description: t(result.message, result.messageValues),
-      });
-    } else if (result.data) {
+      if (result.status === 'error') {
+        toast({
+          variant: 'destructive',
+          title: t('ScanForm.analysisFailedTitle'),
+          description: t(result.message, result.messageValues),
+        });
+      } else if (result.data) {
         setAnalysisResult(result.data);
         // 3. Guardar en caché para futuras consultas
         saveToCache(foodName, result.data);
+      }
+    } catch (error) {
+      console.error('Analyze Text Error:', error);
+      toast({
+        variant: 'destructive',
+        title: t('ScanForm.analysisFailedTitle'),
+        description: t('Actions.unexpectedError'),
+      });
+    } finally {
+      setIsAnalyzing(false);
     }
   };
 

@@ -60,8 +60,8 @@ export function SiteFooter() {
                 </div>
 
                 <div className="border-t border-border mt-5 pt-5 text-center text-sm">
-                    <p>&copy; {new Date().getFullYear()} <strong className="font-semibold">Nutri MyM</strong>. Todos los derechos reservados.</p>
-                    <p>Sitio web creado por <a href="http://maureenbarahona.foo" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Maureen Barahona</a></p>
+                    <p>&copy; {mounted ? new Date().getFullYear() : 2026} <strong className="font-semibold">Nutri MyM</strong>. Todos los derechos reservados.</p>
+                    <p>Sitio web creado por <a href="https://maureenbarahona.foo" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Maureen Barahona</a></p>
                 </div>
             </div>
         </footer>

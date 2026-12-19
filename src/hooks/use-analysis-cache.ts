@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import type { FoodAnalysis, Nutrient } from '@/lib/types';
+import type { FoodAnalysis } from '@/lib/types';
 
 const CACHE_KEY = 'nutrimm-food-analysis-cache';
 const CACHE_VERSION = '1.0';
@@ -50,7 +50,9 @@ export function useAnalysisCache() {
     
     if (found) {
       // Retornamos una copia sin los metadatos de caché para compatibilidad
-      const { cachedAt, version, ...analysis } = found;
+      const { cachedAt: _cachedAt, version: _version, ...analysis } = found;
+      void _cachedAt;
+      void _version;
       return { ...analysis, isFromCache: true } as FoodAnalysis & { isFromCache: boolean };
     }
     return null;

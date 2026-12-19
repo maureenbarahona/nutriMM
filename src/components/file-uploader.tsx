@@ -80,6 +80,8 @@ export function FileUploader({ onFileSelect, previewUrl, disabled }: FileUploade
           src={previewUrl}
           alt="Selected food"
           fill
+          unoptimized
+          sizes="(max-width: 768px) 100vw, 50vw"
           className="object-contain rounded-md"
         />
       ) : (

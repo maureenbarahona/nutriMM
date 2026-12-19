@@ -2,14 +2,12 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import type { FoodLogItem, Nutrient } from '@/lib/types';
-import { useToast } from '@/hooks/use-toast';
 
 const STORAGE_KEY = 'nutrimm-food-log';
 
 export function useFoodLog() {
   const [log, setLog] = useState<FoodLogItem[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
-  const { toast } = useToast();
 
   useEffect(() => {
     try {
@@ -25,7 +23,7 @@ export function useFoodLog() {
       console.error('Failed to load food log from localStorage', error);
     }
     setIsLoaded(true);
-  }, [toast]);
+  }, []);
 
   useEffect(() => {
     if (isLoaded) {
@@ -35,7 +33,7 @@ export function useFoodLog() {
         console.error('Failed to save food log to localStorage', error);
       }
     }
-  }, [log, isLoaded, toast]);
+  }, [log, isLoaded]);
 
   const addFoodItem = useCallback(
     (item: { name: string; quantity: number; nutrients: Nutrient[] }) => {

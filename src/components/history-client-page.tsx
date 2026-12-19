@@ -1,4 +1,5 @@
 'use client';
+import { isSameDay, parseISO } from "date-fns";
 import { DailySummary } from "@/components/daily-summary";
 import { HistoryList } from "@/components/history-list";
 import { useFoodLog } from "@/hooks/use-food-log";
@@ -41,8 +42,8 @@ export function HistoryClientPage() {
         )
     }
 
-    const today = new Date().toISOString().split('T')[0];
-    const todayLog = log.filter(item => item.createdAt.startsWith(today));
+    const today = new Date();
+    const todayLog = log.filter(item => isSameDay(parseISO(item.createdAt), today));
 
     return (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">

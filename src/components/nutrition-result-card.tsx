@@ -128,7 +128,7 @@ export function NutritionResultCard({ analysis }: { analysis: FoodAnalysis }) {
         </CardContent>
         <CardFooter className="bg-muted/30 pt-6">
           <Form {...form}>
-            <div className="flex items-end gap-4 w-full">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="flex items-end gap-4 w-full">
               <FormField
                 control={form.control}
                 name="quantity"
@@ -142,10 +142,10 @@ export function NutritionResultCard({ analysis }: { analysis: FoodAnalysis }) {
                   </FormItem>
                 )}
               />
-              <Button onClick={form.handleSubmit(onSubmit)} className="bg-accent hover:bg-accent/90 text-accent-foreground font-bold">
+              <Button type="submit" className="bg-accent hover:bg-accent/90 text-accent-foreground font-bold">
                 {t('NutritionResultCard.logFoodButton')}
               </Button>
-            </div>
+            </form>
           </Form>
         </CardFooter>
       </Card>

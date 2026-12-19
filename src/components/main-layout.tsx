@@ -64,7 +64,7 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
                  </button>
               </TokenDialog>
             </nav>
-            <div className="hidden md:block">
+            <div>
               <LanguageSwitcher />
             </div>
           </div>
@@ -75,7 +75,13 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
       <footer className="sticky bottom-0 z-40 w-full border-t bg-background/95 md:hidden">
         <nav className={cn(
           "container mx-auto grid items-center justify-items-center gap-0.5 px-1 py-2",
-          visibleItems.length + 1 === 6 ? "grid-cols-6" : visibleItems.length + 1 === 5 ? "grid-cols-5" : "grid-cols-4"
+          !mounted
+            ? "grid-cols-1"
+            : visibleItems.length + 1 === 6
+              ? "grid-cols-6"
+              : visibleItems.length + 1 === 5
+                ? "grid-cols-5"
+                : "grid-cols-4"
         )}>
           {mounted && visibleItems.map((item) => {
             const isActive = pathname === item.href;

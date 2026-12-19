@@ -40,10 +40,15 @@ export function PortionResultCard({ result: initialResult, originalImage, locati
   const [isRecalculating, setIsRecalculating] = useState(false);
 
   const handleLog = () => {
+    const scaleFactor = result.estimatedWeightGrams > 0 ? 100 / result.estimatedWeightGrams : 1;
+    const nutrientsPer100g = result.nutrients.map((n) => ({
+      ...n,
+      amount: Number((n.amount * scaleFactor).toFixed(2)),
+    }));
     addFoodItem({
       name: result.foodItem,
       quantity: result.estimatedWeightGrams,
-      nutrients: result.nutrients
+      nutrients: nutrientsPer100g,
     });
     toast({
       title: t('FoodLog.loggedToastTitle'),

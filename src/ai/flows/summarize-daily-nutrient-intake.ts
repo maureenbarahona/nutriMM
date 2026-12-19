@@ -42,23 +42,6 @@ export async function summarizeDailyNutrientIntake(input: SummarizeDailyNutrient
   return summarizeDailyNutrientIntakeFlow(input);
 }
 
-const summarizeDailyNutrientIntakePrompt = ai.definePrompt({
-  name: 'summarizeDailyNutrientIntakePrompt',
-  input: {schema: SummarizeDailyNutrientIntakeInputSchema},
-  output: {schema: SummarizeDailyNutrientIntakeOutputSchema},
-  prompt: `You are a nutritionist summarizing a user's daily nutrient intake based on the food items they consumed and comparing it against recommended daily values.
-
-  Food Items:
-  {{#each foodItems}}
-  - Name: {{this.name}}, Quantity: {{this.quantity}}g, Nutritional Info: {{JSONstringify this.nutritionalInfo}}
-  {{/each}}
-
-  Recommended Daily Values: {{JSONstringify recommendedDailyValues}}
-
-  Generate a summary of the daily nutrient intake compared to the recommended daily values.  For each nutrient, calculate the percentage of the recommended daily value consumed.  Return results as a JSON object.
-  `,
-});
-
 const summarizeDailyNutrientIntakeFlow = ai.defineFlow(
   {
     name: 'summarizeDailyNutrientIntakeFlow',

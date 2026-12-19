@@ -6,7 +6,7 @@ import { summarizeDailyNutrientIntake } from '@/ai/flows/summarize-daily-nutrien
 import { estimatePortionsFromImage } from '@/ai/flows/estimate-portions-from-image';
 import { calculateBMIIndications } from '@/ai/flows/calculate-bmi-indications';
 import { parseNutritionString } from '@/lib/utils';
-import type { FoodLogItem, Nutrient, PortionAnalysis, FoodAnalysis } from '@/lib/types';
+import type { FoodLogItem, PortionAnalysis, FoodAnalysis } from '@/lib/types';
 import { z } from 'zod';
 
 export type AnalysisState = {
@@ -16,11 +16,16 @@ export type AnalysisState = {
   data?: any;
 };
 
+const optionalCoordinateSchema = z.preprocess(
+  (val) => (val === '' || val === null || val === undefined ? undefined : val),
+  z.coerce.number().optional()
+);
+
 const analyzeImageSchema = z.object({
   image: z.string().min(1, "Image is required"),
-  latitude: z.coerce.number().optional().nullable(),
-  longitude: z.coerce.number().optional().nullable(),
-  locale: z.string().optional(),
+  latitude: optionalCoordinateSchema,
+  longitude: optionalCoordinateSchema,
+  locale: z.string().nullish(),
 });
 
 export async function analyzeImageAction(
@@ -46,9 +51,9 @@ export async function analyzeImageAction(
 
     const result = await analyzeFoodImageAndDisplayNutrition({
       photoDataUri: validated.data.image,
-      latitude: validated.data.latitude || undefined,
-      longitude: validated.data.longitude || undefined,
-      locale: validated.data.locale,
+      latitude: validated.data.latitude,
+      longitude: validated.data.longitude,
+      locale: validated.data.locale || 'es',
     });
 
     if (!result.foodItem || !result.nutritionalInformation) {
@@ -83,6 +88,7 @@ export async function analyzeImageAction(
       data: {
         foodItem: result.foodItem,
         nutrients,
+        dataSource: result.dataSource,
       },
     };
   } catch (error) {
@@ -93,10 +99,10 @@ export async function analyzeImageAction(
 
 const estimatePortionsSchema = z.object({
   image: z.string().min(1, "Image is required"),
-  overrideFoodItem: z.string().optional().nullable(),
-  latitude: z.coerce.number().optional().nullable(),
-  longitude: z.coerce.number().optional().nullable(),
-  locale: z.string().optional(),
+  overrideFoodItem: z.string().nullish(),
+  latitude: optionalCoordinateSchema,
+  longitude: optionalCoordinateSchema,
+  locale: z.string().nullish(),
 });
 
 export async function estimatePortionsAction(
@@ -124,9 +130,9 @@ export async function estimatePortionsAction(
     const result = await estimatePortionsFromImage({
       photoDataUri: validated.data.image,
       overrideFoodItem: validated.data.overrideFoodItem || undefined,
-      latitude: validated.data.latitude || undefined,
-      longitude: validated.data.longitude || undefined,
-      locale: validated.data.locale,
+      latitude: validated.data.latitude,
+      longitude: validated.data.longitude,
+      locale: validated.data.locale || 'es',
     });
 
     const sanitizedResult: PortionAnalysis = {
@@ -236,12 +242,26 @@ export async function getDailySummaryAction(foodItems: FoodLogItem[]) {
         'Fat': 78,
         'Fiber': 28,
     };
-    
+
+    const nutrientAliases: Record<string, string[]> = {
+        'Calories': ['calories', 'calor', 'energia', 'energía', 'energy', 'kcal'],
+        'Protein': ['protein', 'proteína', 'proteina'],
+        'Carbohydrates': ['carbohydrates', 'carbohydrate', 'carbohidratos', 'carbohidrato'],
+        'Fat': ['fat', 'grasa total', 'grasas', 'grasa', 'lípidos', 'lipidos'],
+        'Fiber': ['fiber', 'fibra'],
+    };
+
     const flowInputItems = foodItems.map(item => ({
         name: item.name,
         quantity: item.quantity,
         nutritionalInfo: item.nutrients.reduce((acc, nutrient) => {
-            const recommendedKey = Object.keys(recommendedDailyValues).find(key => nutrient.name.toLowerCase().includes(key.toLowerCase()));
+            const lowerName = nutrient.name.toLowerCase();
+            // Avoid mapping saturated fatty acids to total fat
+            const isSaturatedFat = lowerName.includes('saturad') || lowerName.includes('saturated');
+            const recommendedKey = Object.entries(nutrientAliases).find(([key, aliases]) => {
+                if (key === 'Fat' && isSaturatedFat) return false;
+                return aliases.some(alias => lowerName.includes(alias));
+            })?.[0];
             const key = recommendedKey || nutrient.name;
             acc[key] = nutrient.amount;
             return acc;
