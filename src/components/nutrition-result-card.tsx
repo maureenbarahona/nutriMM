@@ -61,6 +61,11 @@ export function NutritionResultCard({ analysis }: { analysis: FoodAnalysis }) {
                     <Database className="h-3 w-3 text-primary shrink-0" />
                     <span>{analysis.dataSource || "INCAP Database"}</span>
                 </Badge>
+                {analysis.source && (
+                  <Badge variant={analysis.source === 'AI_ESTIMATE' ? 'secondary' : 'default'} className="px-2.5 py-1 text-xs font-mono">
+                    {analysis.source}
+                  </Badge>
+                )}
             </div>
           </div>
         </CardHeader>

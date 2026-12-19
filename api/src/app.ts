@@ -10,13 +10,15 @@ import {
 import type { ApiConfig } from './config.js';
 import { createAuthMiddleware, type AuthUser, type AuthVerifier } from './middleware/auth.js';
 import { createQuotaMiddleware, type QuotaCheckResult, type QuotaStore } from './middleware/quota.js';
-import { createGenkitNutritionService, type NutritionService } from './ai/engine.js';
+import { createAdkNutritionService, type NutritionService } from './agents/nutrition-service.js';
+import type { FoodLookupFn } from './agents/food-lookup.js';
 
 export interface AppDependencies {
   config: ApiConfig;
   authVerifier?: AuthVerifier;
   quotaStore?: QuotaStore;
   nutritionService?: NutritionService;
+  lookupFood?: FoodLookupFn;
 }
 
 function mapErrorStatus(error: unknown): { status: 400 | 429 | 500 | 503; code: string } {
@@ -35,7 +37,9 @@ function mapErrorStatus(error: unknown): { status: 400 | 429 | 500 | 503; code: 
 
 export function createApp(deps: AppDependencies) {
   const { config } = deps;
-  const service = deps.nutritionService ?? createGenkitNutritionService(config);
+  const service =
+    deps.nutritionService ??
+    createAdkNutritionService({ config, lookupFood: deps.lookupFood });
 
   const app = new Hono<{ Variables: { user: AuthUser; quota: QuotaCheckResult } }>();
 

@@ -164,6 +164,11 @@ export function PortionResultCard({ result: initialResult, originalImage, locati
               <Database className="h-3 w-3 text-primary shrink-0" />
               <span className="text-left">{result.dataSource || t('PortionResultCard.compositionTableBadge')}</span>
             </Badge>
+            {result.source && (
+              <Badge variant={result.source === 'AI_ESTIMATE' ? 'secondary' : 'default'} className="px-2.5 py-1 text-xs font-mono">
+                {result.source}
+              </Badge>
+            )}
           </div>
         </div>
       </CardHeader>

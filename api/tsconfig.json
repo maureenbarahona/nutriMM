@@ -7,6 +7,10 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
+    "types": ["node"],
+    "paths": {
+      "zod": ["./node_modules/zod"]
+    },
     "outDir": "./dist",
     "rootDir": ".."
   },

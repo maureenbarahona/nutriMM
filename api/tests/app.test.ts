@@ -4,7 +4,7 @@ import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import type { AuthVerifier } from '../src/middleware/auth.js';
 import type { QuotaStore } from '../src/middleware/quota.js';
-import type { NutritionService } from '../src/ai/engine.js';
+import type { NutritionService } from '../src/agents/nutrition-service.js';
 
 const TINY_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
