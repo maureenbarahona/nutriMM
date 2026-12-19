@@ -51,6 +51,11 @@ export const FoodLogItemSchema = z.object({
   quantity: z.number(),
   nutrients: z.array(NutrientSchema),
   createdAt: z.string(),
+  thumbnail: z.string().optional(),
+  glycemicIndex: GlycemicIndexSchema.optional(),
+  source: z.string().optional(),
+  dataSource: z.string().optional(),
+  foodGroup: z.string().optional(),
 });
 export type FoodLogItem = z.infer<typeof FoodLogItemSchema>;
 

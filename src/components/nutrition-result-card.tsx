@@ -39,6 +39,9 @@ export function NutritionResultCard({ analysis }: { analysis: FoodAnalysis }) {
       name: analysis.foodItem,
       quantity: values.quantity,
       nutrients: analysis.nutrients,
+      glycemicIndex: analysis.glycemicIndex,
+      source: analysis.source,
+      dataSource: analysis.dataSource,
     };
     addFoodItem(item);
     toast({

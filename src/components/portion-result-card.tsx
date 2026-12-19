@@ -49,6 +49,9 @@ export function PortionResultCard({ result: initialResult, originalImage, countr
       name: result.foodItem,
       quantity: result.estimatedWeightGrams,
       nutrients: nutrientsPer100g,
+      glycemicIndex: result.glycemicIndex,
+      source: result.source,
+      dataSource: result.dataSource,
     });
     toast({
       title: t('FoodLog.loggedToastTitle'),
