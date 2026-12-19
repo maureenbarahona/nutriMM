@@ -179,17 +179,19 @@ gcloud artifacts repositories set-cleanup-policies nutrimm \
 ### Paso 4 — Configurar Firestore nativo y TTL automático
 
 ```bash
-# Crear base (default) solo si aún no existe
-gcloud firestore databases create \
-  --location="$REGION" \
-  --type=firestore-native \
-  --project="$PROJECT_ID" || true
+# Crear base (default) solo si aún no existe (idempotente)
+if ! gcloud firestore databases describe --database="(default)" --project="$PROJECT_ID" >/dev/null 2>&1; then
+  gcloud firestore databases create \
+    --location="$REGION" \
+    --type=firestore-native \
+    --project="$PROJECT_ID"
+fi
 
-# Habilitar TTL nativo en textCache, quotas e ipQuotas
+# Habilitar TTL nativo en textCache (idempotente)
 gcloud firestore fields ttls update expiresAt \
   --collection-group=textCache \
   --enable-ttl \
-  --project="$PROJECT_ID"
+  --project="$PROJECT_ID" || true
 ```
 
 ### Paso 5 — Construir y desplegar el servicio único `nutrimm` en Cloud Run
