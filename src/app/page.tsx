@@ -1,17 +1,27 @@
 
 'use client';
 
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useLanguage } from '@/context/language-context';
+import { isNativeMobile } from '@/lib/camera';
 import { ArrowRight, Sparkles, Cloud, Brain, Activity } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 
 export default function LandingPage() {
+  const router = useRouter();
   const maureenImage = PlaceHolderImages.find((img) => img.id === 'maureen-portrait');
   const { t } = useLanguage();
+
+  useEffect(() => {
+    if (isNativeMobile()) {
+      router.replace('/today');
+    }
+  }, [router]);
 
   return (
     <div className="flex flex-col">
@@ -30,8 +40,8 @@ export default function LandingPage() {
                 {t('LandingPage.subtitle')}
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
-                <Button asChild size="lg" className="h-14 px-8 text-lg font-bold rounded-full shadow-lg hover:shadow-primary/20 transition-all">
-                  <Link href="/scan">
+                <Button asChild size="lg" className="min-h-14 px-8 text-lg font-bold rounded-2xl shadow-lg hover:shadow-primary/20 transition-all">
+                  <Link href="/today">
                     {t('LandingPage.cta')}
                     <ArrowRight className="ml-2 h-5 w-5" />
                   </Link>

@@ -1,22 +1,25 @@
 'use client';
 
 import { LanguageProvider } from '@/context/language-context';
+import { ThemeProvider } from '@/context/theme-context';
 import { TokenProvider } from '@/context/token-context';
-import { useAndroidBackButton } from '@/hooks/use-android-back-button';
+import { useBackButton } from '@/hooks/use-back-button';
 import { ReactNode } from 'react';
 
 function NativeLifecycleBridge() {
-  useAndroidBackButton();
+  useBackButton();
   return null;
 }
 
 export function Providers({ children }: { children: ReactNode }) {
   return (
-    <LanguageProvider>
-      <TokenProvider>
-        <NativeLifecycleBridge />
-        {children}
-      </TokenProvider>
-    </LanguageProvider>
+    <ThemeProvider>
+      <LanguageProvider>
+        <TokenProvider>
+          <NativeLifecycleBridge />
+          {children}
+        </TokenProvider>
+      </LanguageProvider>
+    </ThemeProvider>
   );
 }

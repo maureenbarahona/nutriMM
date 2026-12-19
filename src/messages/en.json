@@ -4,12 +4,72 @@
     "description": "Snap a photo of your food and get its nutritional value instantly."
   },
   "Navigation": {
+    "today": "Today",
+    "progress": "Progress",
     "scan": "Scan",
+    "coach": "Coach",
+    "profile": "Profile",
     "portions": "Calories",
     "history": "History",
     "addManually": "Manual",
     "bmi": "Status",
-    "token": "Token"
+    "token": "Token",
+    "mainNavAria": "Main navigation"
+  },
+  "Theme": {
+    "label": "Appearance",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System",
+    "toggleAria": "Toggle light and dark theme"
+  },
+  "TodayPage": {
+    "greeting": "Your day on NutriM&M",
+    "subtitle": "Log meals guilt-free and explore nutrients backed by official tables.",
+    "mealsLogged": "{count} meals logged today",
+    "emptyTitle": "No meals logged today yet",
+    "emptyDescription": "Snap a photo or search for a food item to start your daily log.",
+    "ctaScan": "Log your first meal",
+    "ctaProgress": "View progress"
+  },
+  "ProgressPage": {
+    "title": "Your progress",
+    "subtitle": "Review your logged meals and track your daily habits."
+  },
+  "CoachPage": {
+    "badge": "Coming soon",
+    "title": "Your Nutrition Coach",
+    "description": "We are crafting gentle daily guidance grounded in your habits and official food tables. Coming soon.",
+    "cta": "Back to Today"
+  },
+  "ProfilePage": {
+    "title": "Your profile",
+    "subtitle": "Manage your preferences, food composition table, and nutritional status.",
+    "preferencesTitle": "Preferences",
+    "countryLabel": "Country & composition table",
+    "accessTitle": "Advanced access",
+    "accessActive": "Active",
+    "accessBasic": "Free plan",
+    "manageToken": "Manage token",
+    "legalTitle": "Info & legal",
+    "about": "About NutriM&M",
+    "privacy": "Privacy",
+    "terms": "Terms",
+    "contact": "Contact",
+    "disclaimer": "Informational guidance only; does not replace a qualified health professional."
+  },
+  "OnboardingPage": {
+    "title": "Welcome to NutriM&M",
+    "subtitle": "Personalize your experience in under a minute.",
+    "ctaStart": "Go to my day"
+  },
+  "ScanTabs": {
+    "photo": "Photo (100g)",
+    "text": "Search by name",
+    "portions": "Estimate portion"
+  },
+  "Redirect": {
+    "loading": "Redirecting..."
   },
   "LandingPage": {
     "preTitle": "\"Let food be thy medicine and medicine be thy food.\" - Hippocrates",

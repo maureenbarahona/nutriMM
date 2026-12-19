@@ -1,13 +1,21 @@
 import type { Metadata, Viewport } from 'next';
+import { Nunito } from 'next/font/google';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils';
-import { MainLayout } from '@/components/main-layout';
+import { AppShell } from '@/components/app-shell';
 import { Providers } from '@/components/providers';
+
+const nunito = Nunito({
+  subsets: ['latin'],
+  weight: ['400', '600', '700', '800'],
+  variable: '--font-nunito',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: 'NutriM&M',
-  description: 'Snap a photo of your food and get its nutritional value instantly.',
+  description: 'Nutrición inteligente con respaldo oficial del INCAP.',
 };
 
 export const viewport: Viewport = {
@@ -22,19 +30,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" suppressHydrationWarning>
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=PT+Sans:wght@400;700&display=swap"
-          rel="stylesheet"
-        />
-      </head>
-      <body className={cn('font-body antialiased min-h-screen flex flex-col')}>
+    <html lang="es" className={nunito.variable} suppressHydrationWarning>
+      <body className={cn('font-body antialiased min-h-screen flex flex-col bg-background text-foreground')}>
         <Providers>
-            <MainLayout>{children}</MainLayout>
-            <Toaster />
+          <AppShell>{children}</AppShell>
+          <Toaster />
         </Providers>
       </body>
     </html>

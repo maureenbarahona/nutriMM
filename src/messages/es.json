@@ -4,12 +4,72 @@
     "description": "Toma una foto de tu comida y obtén su valor nutricional al instante."
   },
   "Navigation": {
+    "today": "Hoy",
+    "progress": "Progreso",
     "scan": "Escanear",
+    "coach": "Coach",
+    "profile": "Perfil",
     "portions": "Calorías",
     "history": "Historial",
     "addManually": "Manual",
     "bmi": "Estado",
-    "token": "Token"
+    "token": "Token",
+    "mainNavAria": "Navegación principal"
+  },
+  "Theme": {
+    "label": "Apariencia",
+    "light": "Claro",
+    "dark": "Oscuro",
+    "system": "Sistema",
+    "toggleAria": "Cambiar entre modo claro y oscuro"
+  },
+  "TodayPage": {
+    "greeting": "Tu día en NutriM&M",
+    "subtitle": "Registra tus comidas sin culpa y conoce tus nutrientes con respaldo oficial.",
+    "mealsLogged": "{count} comidas registradas hoy",
+    "emptyTitle": "Aún no has registrado comidas hoy",
+    "emptyDescription": "Toma una foto o busca un alimento para comenzar tu registro del día.",
+    "ctaScan": "Registra tu primera comida",
+    "ctaProgress": "Ver progreso"
+  },
+  "ProgressPage": {
+    "title": "Tu progreso",
+    "subtitle": "Revisa tus comidas registradas y sigue tus hábitos día a día."
+  },
+  "CoachPage": {
+    "badge": "Muy pronto",
+    "title": "Tu Coach nutricional",
+    "description": "Estamos preparando un acompañamiento amable basado en tus hábitos diarios y tablas oficiales. Muy pronto estará disponible.",
+    "cta": "Volver a Hoy"
+  },
+  "ProfilePage": {
+    "title": "Tu perfil",
+    "subtitle": "Ajusta tus preferencias, país de tabla nutricional y estado nutricional.",
+    "preferencesTitle": "Preferencias",
+    "countryLabel": "País y tabla de composición",
+    "accessTitle": "Acceso avanzado",
+    "accessActive": "Activo",
+    "accessBasic": "Plan gratuito",
+    "manageToken": "Gestionar token",
+    "legalTitle": "Información y avisos",
+    "about": "Sobre NutriM&M",
+    "privacy": "Privacidad",
+    "terms": "Términos",
+    "contact": "Contacto",
+    "disclaimer": "Información orientativa con fines educativos; no sustituye a un profesional de la salud."
+  },
+  "OnboardingPage": {
+    "title": "Bienvenido a NutriM&M",
+    "subtitle": "Personaliza tu experiencia en menos de un minuto.",
+    "ctaStart": "Ir a mi día"
+  },
+  "ScanTabs": {
+    "photo": "Foto (100 g)",
+    "text": "Buscar por nombre",
+    "portions": "Estimar porción"
+  },
+  "Redirect": {
+    "loading": "Redirigiendo..."
   },
   "LandingPage": {
     "preTitle": "\"Que tu alimento sea tu medicina y tu medicina tu alimento.\" - Hipócrates",
