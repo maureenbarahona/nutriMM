@@ -2,13 +2,56 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import type { FoodAnalysis } from '@/lib/types';
+import { appStorage } from '@/lib/storage';
 
 const CACHE_KEY = 'nutrimm-food-analysis-cache';
-const CACHE_VERSION = '1.0';
+const CACHE_VERSION = '1.1';
+const MAX_LRU_ENTRIES = 50;
 
 interface CachedData extends FoodAnalysis {
   cachedAt: string;
+  lastAccessedAt: number;
   version: string;
+}
+
+function normalizeCacheKey(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function sanitizeForCache(data: FoodAnalysis): FoodAnalysis {
+  // Never persist data:image/* URIs in storage
+  const clean: FoodAnalysis = {
+    foodItem: data.foodItem,
+    nutrients: data.nutrients.map((n) => ({
+      name: n.name,
+      amount: n.amount,
+      unit: n.unit,
+    })),
+    ...(data.dataSource && !data.dataSource.startsWith('data:image/')
+      ? { dataSource: data.dataSource }
+      : {}),
+    ...(data.source ? { source: data.source } : {}),
+    ...(data.glycemicIndex ? { glycemicIndex: data.glycemicIndex } : {}),
+  };
+  return clean;
+}
+
+function evictLru(entries: Record<string, CachedData>): Record<string, CachedData> {
+  const keys = Object.keys(entries);
+  if (keys.length <= MAX_LRU_ENTRIES) return entries;
+  const sorted = keys.sort(
+    (a, b) => (entries[b].lastAccessedAt || 0) - (entries[a].lastAccessedAt || 0)
+  );
+  const kept: Record<string, CachedData> = {};
+  for (const k of sorted.slice(0, MAX_LRU_ENTRIES)) {
+    kept[k] = entries[k];
+  }
+  return kept;
 }
 
 export function useAnalysisCache() {
@@ -16,51 +59,71 @@ export function useAnalysisCache() {
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem(CACHE_KEY);
+    const saved = appStorage.get(CACHE_KEY);
     if (saved) {
       try {
-        setCache(JSON.parse(saved));
+        const parsed = JSON.parse(saved) as Record<string, CachedData>;
+        if (parsed && typeof parsed === 'object') {
+          setCache(evictLru(parsed));
+        }
       } catch (e) {
-        console.error("Error al cargar la caché de análisis:", e);
+        console.error('Error al cargar la caché de análisis:', e);
       }
     }
     setIsLoaded(true);
   }, []);
 
   const saveToCache = useCallback((name: string, data: FoodAnalysis) => {
-    if (!name || !data.nutrients || data.nutrients.length === 0) return;
+    const key = normalizeCacheKey(name);
+    if (!key || !data.nutrients || data.nutrients.length === 0) return;
 
-    setCache(prev => {
-      const key = name.toLowerCase().trim();
-      const newData: CachedData = {
-        ...data,
-        cachedAt: new Date().toISOString(),
-        version: CACHE_VERSION
-      };
-      const next = { ...prev, [key]: newData };
-      localStorage.setItem(CACHE_KEY, JSON.stringify(next));
+    const safeData = sanitizeForCache(data);
+    setCache((prev) => {
+      const now = Date.now();
+      const next = evictLru({
+        ...prev,
+        [key]: {
+          ...safeData,
+          cachedAt: new Date(now).toISOString(),
+          lastAccessedAt: now,
+          version: CACHE_VERSION,
+        },
+      });
+      appStorage.set(CACHE_KEY, JSON.stringify(next));
       return next;
     });
   }, []);
 
-  const getFromCache = useCallback((name: string): FoodAnalysis | null => {
-    if (!name) return null;
-    const key = name.toLowerCase().trim();
-    const found = cache[key];
-    
-    if (found) {
-      // Retornamos una copia sin los metadatos de caché para compatibilidad
-      const { cachedAt: _cachedAt, version: _version, ...analysis } = found;
-      void _cachedAt;
-      void _version;
-      return { ...analysis, isFromCache: true } as FoodAnalysis & { isFromCache: boolean };
-    }
-    return null;
-  }, [cache]);
+  const getFromCache = useCallback(
+    (name: string): FoodAnalysis | null => {
+      const key = normalizeCacheKey(name);
+      if (!key) return null;
+      const found = cache[key];
+      if (!found) return null;
+
+      // Update LRU timestamp
+      const now = Date.now();
+      const updated = {
+        ...cache,
+        [key]: { ...found, lastAccessedAt: now },
+      };
+      appStorage.set(CACHE_KEY, JSON.stringify(updated));
+
+      return {
+        foodItem: found.foodItem,
+        nutrients: found.nutrients,
+        dataSource: found.dataSource,
+        source: found.source,
+        glycemicIndex: found.glycemicIndex,
+        isFromCache: true,
+      };
+    },
+    [cache]
+  );
 
   const clearCache = useCallback(() => {
     setCache({});
-    localStorage.removeItem(CACHE_KEY);
+    appStorage.remove(CACHE_KEY);
   }, []);
 
   return { getFromCache, saveToCache, isLoaded, clearCache };

@@ -11,7 +11,7 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { useFoodLog } from '@/hooks/use-food-log';
 import { useToast } from '@/hooks/use-toast';
-import { estimatePortionsAction } from '@/app/actions';
+import { estimatePortionsApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import {
   Dialog,
@@ -26,10 +26,10 @@ import {
 interface PortionResultCardProps {
   result: PortionAnalysis;
   originalImage: string | null;
-  location: { latitude: number; longitude: number } | null;
+  countryCode: string;
 }
 
-export function PortionResultCard({ result: initialResult, originalImage, location }: PortionResultCardProps) {
+export function PortionResultCard({ result: initialResult, originalImage, countryCode }: PortionResultCardProps) {
   const { t, locale } = useLanguage();
   const { addFoodItem } = useFoodLog();
   const { toast } = useToast();
@@ -62,18 +62,14 @@ export function PortionResultCard({ result: initialResult, originalImage, locati
     setIsRecalculating(true);
     setIsDialogOpen(false);
 
-    const formData = new FormData();
-    formData.append('image', originalImage);
-    formData.append('overrideFoodItem', editedName);
-    formData.append('locale', locale);
-    if (location) {
-      formData.append('latitude', location.latitude.toString());
-      formData.append('longitude', location.longitude.toString());
-    }
-
     try {
-      const actionResult = await estimatePortionsAction(null, formData);
-      if (actionResult.status === 'success' && actionResult.data) {
+      const actionResult = await estimatePortionsApi({
+        image: originalImage,
+        overrideFoodItem: editedName.trim(),
+        countryCode,
+        locale: locale === 'en' ? 'en' : 'es',
+      });
+      if (actionResult.data) {
         setResult(actionResult.data);
         toast({
           title: t('PortionEstimator.success'),
@@ -83,7 +79,7 @@ export function PortionResultCard({ result: initialResult, originalImage, locati
         toast({
           variant: 'destructive',
           title: t('ScanForm.analysisFailedTitle'),
-          description: t(actionResult.message || 'Actions.unexpectedError'),
+          description: t(actionResult.error || 'Actions.unexpectedError'),
         });
       }
     } catch (error) {
@@ -118,10 +114,11 @@ export function PortionResultCard({ result: initialResult, originalImage, locati
               
               <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                 <DialogTrigger asChild>
-                  <Button 
-                    size="icon" 
-                    variant="ghost" 
-                    className="h-8 w-8 text-primary/40 hover:text-primary hover:bg-primary/10 rounded-full transition-opacity opacity-0 group-hover:opacity-100"
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label={t('PortionEstimator.editDialogTitle')}
+                    className="h-11 w-11 text-primary hover:bg-primary/10 rounded-full shrink-0"
                   >
                     <Pencil className="h-4 w-4" />
                   </Button>

@@ -136,7 +136,9 @@
     "missingApiKey": "GEMINI_API_KEY is not configured on the server (.env.local for local dev or Secret Manager in Firebase App Hosting).",
     "invalidApiKey": "The Gemini API key is invalid or unauthorized. Please check GEMINI_API_KEY.",
     "rateLimitError": "AI request rate limit reached. Please try again in a moment.",
-    "serviceUnavailable": "The AI service is temporarily unavailable. Please try again."
+    "serviceUnavailable": "The AI service is temporarily unavailable. Please try again.",
+    "authNotConfigured": "Firebase Auth client configuration (NEXT_PUBLIC_FIREBASE_*) is missing.",
+    "authFailed": "Could not authenticate your session with the server. Please try again."
   },
   "LanguageSwitcher": {
     "label": "Language"

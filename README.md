@@ -255,11 +255,16 @@ Abre `http://localhost:9002` en tu navegador.
 | `MODEL_NAME` | `gemini-2.5-flash-lite` | Modelo Gemini configurado para los agentes ADK |
 | `GEMINI_API_KEY` | *(vacío)* | Solo requerido en dev local si `GOOGLE_GENAI_USE_VERTEXAI=false` |
 
-### Frontend (`.env.local`)
+### Frontend (`.env.local` — plantilla en [`.env.example`](.env.example))
 
 | Variable | Descripción |
 | :--- | :--- |
 | `NEXT_PUBLIC_API_BASE` | URL base del backend en Cloud Run (por defecto `http://localhost:8080`) |
+| `NEXT_PUBLIC_FIREBASE_API_KEY` | API Key pública de tu Web App en Firebase (Auth anónima; sin secretos) |
+| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | Dominio Auth de Firebase (`<project>.firebaseapp.com`) |
+| `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | ID del proyecto Firebase (`studio-7391090817-b9413`) |
+| `NEXT_PUBLIC_FIREBASE_APP_ID` | App ID pública de tu Web App en Firebase |
+| `CAPACITOR_APP_ID` | *(Opcional)* `applicationId` de Android para Capacitor (por defecto `com.nutrimm.app`) |
 
 ---
 
@@ -272,7 +277,9 @@ Abre `http://localhost:9002` en tu navegador.
 | `npm run dev` | Inicia Next.js en `http://localhost:9002` |
 | `npm run typecheck` | Verificación estricta de TypeScript (`tsc --noEmit`) |
 | `npm run lint` | Linter Next.js + TypeScript (`next lint`) |
-| `npm run build` | Compilación de producción con TS y ESLint estrictos |
+| `npm run build` | Compilación de producción web con TS y ESLint estrictos |
+| `npm run build:static` | Exporta bundle estático en `out/` (`BUILD_TARGET=android`) |
+| `npm run build:android` | Exporta `out/` y ejecuta `npx cap sync android` |
 | `npm run start` | Sirve el build de producción |
 
 ### Backend (`/api`)
@@ -280,19 +287,46 @@ Abre `http://localhost:9002` en tu navegador.
 | Comando | Acción |
 | :--- | :--- |
 | `npm --prefix api run dev` | Servidor Hono con recarga automática (`tsx watch`) en `:8080` |
-| `npm --prefix api test` | Suite de pruebas automatizadas (`node:test` + `tsx`) |
+| `npm --prefix api run build:db` | Genera `api/data/foods.db` (SQLite FTS5) desde CSV (`incap.csv` / `incap.sample.csv`) |
+| `npm --prefix api test` | Suite de pruebas automatizadas (`node:test` + `tsx`, 16 pruebas) |
 | `npm --prefix api run typecheck` | Verificación estricta de TypeScript (`tsc --noEmit`) |
-| `npm --prefix api run lint` | ESLint 9 flat config sobre `src` y `tests` |
-| `npm --prefix api run build` | Compila a `api/dist/api/src/index.js` |
+| `npm --prefix api run lint` | ESLint 9 flat config sobre `src`, `tests` y `scripts` |
+| `npm --prefix api run build` | Compila TS (`api/dist/`) y construye `api/data/foods.db` |
 | `npm --prefix api start` | Ejecuta el bundle compilado en Node 22 |
 
 ---
 
-## Despliegue en Google Cloud Run
+## Cómo construir el APK de Android (Capacitor)
+
+> Requiere **Android Studio + Android SDK** (`ANDROID_HOME` configurado) y Java 17+.
+
+```bash
+# 1. Configurar .env.local con NEXT_PUBLIC_API_BASE apuntando a tu URL de Cloud Run y NEXT_PUBLIC_FIREBASE_*
+cp .env.example .env.local
+
+# 2. (Una sola vez) Agregar la plataforma nativa Android
+npx cap add android
+
+# 3. Exportar el frontend estático (out/) y sincronizar assets + plugins (@capacitor/camera, @capacitor/app)
+npm run build:android
+
+# 4. Abrir en Android Studio para compilar/firmar el APK o AAB
+npx cap open android
+```
+
+---
+
+## Despliegue en Google Cloud Run y Firestore Rules
 
 Consulta los comandos exactos y permisos IAM (`roles/aiplatform.user`, `roles/datastore.user`) en [`api/README.md`](api/README.md) y la configuración del contenedor en [`api/Dockerfile`](api/Dockerfile).
 
-> Construir siempre desde la **raíz del repositorio** (`docker build -f api/Dockerfile -t nutrimm-api .`) para incluir `shared/`.
+```bash
+# Validar y desplegar reglas de Firestore (requiere sesión Firebase CLI)
+npx -y firebase-tools@latest deploy --only firestore:rules --dry-run
+npx -y firebase-tools@latest deploy --only firestore:rules
+```
+
+> Construir siempre el contenedor desde la **raíz del repositorio** (`docker build -f api/Dockerfile -t nutrimm-api .`) para incluir `shared/`, `api/scripts/` y `api/data/`.
 
 ---
 
@@ -301,8 +335,21 @@ Consulta los comandos exactos y permisos IAM (`roles/aiplatform.user`, `roles/da
 - [x] **Fase 0 — Auditoría:** línea base `7,978` LOC (`cloc`), inventario de flujos y confirmación de ausencia de CSV INCAP.
 - [x] **Fase 1 — Backend en Cloud Run (`/api`):** Hono + Node 22, Firebase Auth, App Check opcional, cuotas en Firestore, CORS Capacitor, esquemas Zod compartidos (`shared/schemas.ts`), limpieza de código muerto (`6,633` LOC).
 - [x] **Fase 2 — Google ADK (`@google/adk`):** reemplazo total de Genkit por `@google/adk@2.7.0`, herramienta `lookup_food`, `source` trazable, cálculos determinísticos (`shared/nutrition-math.ts`), reescalado servidor ≤ 1024 px (`sharp`), 11 pruebas en verde (`6,618` LOC).
-- [ ] **Fase 3 — Base de datos SQLite FTS5 + Reglas Firestore:** ingesta INCAP/USDA en build time (`scripts/build-food-db.ts`), mapa `countryCode → tabla`, caché compartida en Firestore con TTL y `firestore.rules`.
-- [ ] **Fase 4 — Frontend listo para Capacitor (Android):** cliente HTTP `src/lib/api.ts` con Firebase Auth anónima, `storage.ts` + LRU, `output: 'export'`, `@capacitor/camera` y `@capacitor/app`.
+- [x] **Fase 3 — Base de datos SQLite FTS5 + Reglas Firestore:** ingesta INCAP/USDA en build time (`api/scripts/build-food-db.ts` + 5 filas `DUMMY` + conversor PDF `incap_pdf_to_csv.py`), mapa `countryCode → tabla`, caché compartida en Firestore con TTL (`textCache`), `firestore.rules`, 16 pruebas en verde (`7,383` LOC).
+- [x] **Fase 4 — Frontend listo para Capacitor (Android):** cliente HTTP `src/lib/api.ts` con Firebase Auth anónima, eliminación total de `src/app/actions.ts` y geolocalización, selector de país, `src/lib/storage.ts` + caché LRU sin data URIs, `output: 'export'` en `BUILD_TARGET=android`, `@capacitor/camera` con respaldo web, `@capacitor/app` botón Atrás, `viewport-fit=cover` + safe-area y objetivos táctiles ≥ 44–48 px.
+
+---
+
+## Pendientes que requieren tu acción
+
+1. **Datos oficiales INCAP:** ejecutar `api/scripts/incap_pdf_to_csv.py` sobre el PDF oficial del INCAP para generar `api/data/incap.csv` y luego correr `npm --prefix api run build:db` (reemplazando las 5 filas `DUMMY`).
+2. **Proyecto GCP & Firebase:**
+   - Habilitar **Anonymous Sign-In** en Firebase Authentication y copiar las claves públicas `NEXT_PUBLIC_FIREBASE_*` a `.env.local`.
+   - Desplegar `firestore.rules` y el servicio `/api` en Cloud Run con la Service Account teniendo `roles/aiplatform.user` y `roles/datastore.user`.
+   - Habilitar política TTL nativa de Firestore sobre el campo `expiresAt` en las colecciones `textCache` y `quotas`.
+3. **App Check / Play Integrity:** registrar la app en Firebase App Check (Play Integrity para Android, reCAPTCHA Enterprise para web) y activar `ENFORCE_APPCHECK=true` en Cloud Run.
+4. **Google Play Console:** crear la cuenta/ficha de Play Console, generar keystore de firma y ejecutar `npx cap add android && npm run build:android` en una máquina con Android SDK.
+5. **Pipeline de medicamentos–alimentos (futuro):** tus scripts (`cima_fetch.py`, `drugfood_extract.py`, `ingredients_es.txt`) quedaron resguardados en `api/scripts/drugfood/` para su extracción y validación farmacéutica/nutricional antes de publicarse.
 
 ---
 

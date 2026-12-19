@@ -5,14 +5,21 @@ import { cn } from '@/lib/utils';
 import { UploadCloud, Image as ImageIcon } from 'lucide-react';
 import Image from 'next/image';
 import { useLanguage } from '@/context/language-context';
+import { captureNativeFoodPhoto, isNativeMobile } from '@/lib/camera';
 
 interface FileUploaderProps {
   onFileSelect: (file: File) => void;
+  onDataUrlSelect?: (dataUrl: string) => void;
   previewUrl: string | null;
   disabled?: boolean;
 }
 
-export function FileUploader({ onFileSelect, previewUrl, disabled }: FileUploaderProps) {
+export function FileUploader({
+  onFileSelect,
+  onDataUrlSelect,
+  previewUrl,
+  disabled,
+}: FileUploaderProps) {
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { t } = useLanguage();
@@ -26,7 +33,7 @@ export function FileUploader({ onFileSelect, previewUrl, disabled }: FileUploade
     setIsDragging(false);
   };
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault(); // Necessary to allow drop
+    e.preventDefault();
   };
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -45,23 +52,41 @@ export function FileUploader({ onFileSelect, previewUrl, disabled }: FileUploade
     }
   };
 
-  const triggerFileSelect = () => {
-    if (!disabled) {
-      fileInputRef.current?.click();
+  const triggerFileSelect = async () => {
+    if (disabled) return;
+    if (isNativeMobile() && onDataUrlSelect) {
+      try {
+        const dataUrl = await captureNativeFoodPhoto();
+        if (dataUrl) {
+          onDataUrlSelect(dataUrl);
+          return;
+        }
+      } catch (err) {
+        console.error('Native camera failed, falling back to file input:', err);
+      }
     }
+    fileInputRef.current?.click();
   };
 
   return (
     <div
+      role="button"
+      tabIndex={disabled ? -1 : 0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          void triggerFileSelect();
+        }
+      }}
       className={cn(
-        'relative group w-full aspect-video rounded-lg border-2 border-dashed border-border transition-all flex justify-center items-center text-center p-4',
+        'relative group w-full aspect-video min-h-[180px] rounded-lg border-2 border-dashed border-border transition-all flex justify-center items-center text-center p-4',
         {
           'border-primary bg-secondary': isDragging,
           'cursor-pointer hover:border-primary/80': !disabled,
           'cursor-not-allowed bg-muted/50': disabled,
         }
       )}
-      onClick={triggerFileSelect}
+      onClick={() => void triggerFileSelect()}
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDragOver={handleDragOver}
@@ -91,14 +116,12 @@ export function FileUploader({ onFileSelect, previewUrl, disabled }: FileUploade
           <p className="text-sm">{t('ScanForm.uploaderFormats')}</p>
         </div>
       )}
-       {previewUrl && !disabled && (
-        <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity rounded-md">
-            <div className="flex flex-col items-center gap-2 text-white">
-                <ImageIcon className="h-10 w-10"/>
-                <p>{t('ScanForm.changeImage')}</p>
-            </div>
+      {previewUrl && !disabled && (
+        <div className="absolute bottom-2 right-2 bg-black/70 text-white text-xs px-3 py-2 rounded-full flex items-center gap-1.5 min-h-[44px]">
+          <ImageIcon className="h-4 w-4" />
+          <span>{t('ScanForm.changeImage')}</span>
         </div>
-       )}
+      )}
     </div>
   );
 }

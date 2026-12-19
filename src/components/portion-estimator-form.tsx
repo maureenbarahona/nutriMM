@@ -1,10 +1,16 @@
 'use client';
 
-import { useActionState, useState, useEffect } from 'react';
-import { Sparkles, Scale, Loader2 } from 'lucide-react';
-import { estimatePortionsAction, type AnalysisState } from '@/app/actions';
+import { useState, useEffect } from 'react';
+import { Sparkles, Scale, Loader2, Globe } from 'lucide-react';
+import {
+  detectDefaultCountryCode,
+  estimatePortionsApi,
+  saveCountryCode,
+  SUPPORTED_COUNTRIES,
+} from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { FileUploader } from './file-uploader';
 import { PortionResultCard } from './portion-result-card';
 import { Skeleton } from './ui/skeleton';
@@ -13,68 +19,33 @@ import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/context/language-context';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { useAnalysisCache } from '@/hooks/use-analysis-cache';
-
-const initialState: AnalysisState = {
-  status: 'error',
-  message: '',
-};
+import type { PortionAnalysis } from '@/lib/types';
 
 export function PortionEstimatorForm() {
-  const [state, formAction, isPending] = useActionState(estimatePortionsAction, initialState);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [resultsVisible, setResultsVisible] = useState(false);
-  const [errorVisible, setErrorVisible] = useState(false);
-  const [location, setLocation] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [isPending, setIsPending] = useState(false);
+  const [resultData, setResultData] = useState<PortionAnalysis | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [countryCode, setCountryCode] = useState('HN');
   const { saveToCache } = useAnalysisCache();
   const { toast } = useToast();
   const { t, locale } = useLanguage();
 
   useEffect(() => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          setLocation({
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude,
-          });
-        },
-        (error) => {
-          console.error("Error getting user location:", error);
-        }
-      );
-    }
+    setCountryCode(detectDefaultCountryCode());
   }, []);
 
-  useEffect(() => {
-    if (state.status === 'error' && state.message) {
-      setErrorVisible(true);
-      setResultsVisible(false);
-      toast({
-        variant: 'destructive',
-        title: t('ScanForm.analysisFailedTitle'),
-        description: t(state.message, state.messageValues),
-      });
-    }
-    if (state.status === 'success') {
-      setErrorVisible(false);
-      setResultsVisible(true);
-      // Guardar el perfil nutricional base (100g) en la caché
-      // Nota: PortionAnalysis tiene nutrientes totales, pero podemos guardar el perfil
-      if (state.data && state.data.foodItem) {
-        // Para simplificar, asumimos que podemos normalizar o simplemente guardar el perfil base
-        // Si PortionAnalysis tuviera una referencia a 100g la guardaríamos.
-        // Aquí guardamos el perfil identificado.
-        saveToCache(state.data.foodItem, {
-          foodItem: state.data.foodItem,
-          nutrients: state.data.nutrients, // Estos son absolutos en PortionAnalysis, 
-                                          // pero en el futuro podríamos normalizarlos a 100g.
-          dataSource: state.data.dataSource,
-          glycemicIndex: state.data.glycemicIndex
-        });
-      }
-    }
-  }, [state, toast, t, saveToCache]);
+  const handleCountryChange = (code: string) => {
+    setCountryCode(code);
+    saveCountryCode(code);
+  };
+
+  const handleDataUrlReady = (dataUri: string) => {
+    setPreviewUrl(dataUri);
+    setResultData(null);
+    setErrorMessage(null);
+  };
 
   const handleFileSelect = async (file: File) => {
     if (!file.type.startsWith('image/')) {
@@ -88,14 +59,14 @@ export function PortionEstimatorForm() {
 
     setIsProcessing(true);
     setPreviewUrl(null);
-    setResultsVisible(false); // Limpia la "caché" visual al cambiar imagen
-    setErrorVisible(false);
-    
+    setResultData(null);
+    setErrorMessage(null);
+
     try {
       const dataUri = await fileToDataUri(file, { maxSizeMB: 0.7 });
       setPreviewUrl(dataUri);
     } catch (error) {
-      console.error("Error processing file:", error);
+      console.error('Error processing file:', error);
       toast({
         variant: 'destructive',
         title: t('ScanForm.errorTitle'),
@@ -106,42 +77,100 @@ export function PortionEstimatorForm() {
     }
   };
 
+  const handleEstimate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!previewUrl || isPending) return;
+
+    setIsPending(true);
+    setErrorMessage(null);
+    setResultData(null);
+
+    try {
+      const res = await estimatePortionsApi({
+        image: previewUrl,
+        countryCode,
+        locale: locale === 'en' ? 'en' : 'es',
+      });
+
+      if (res.error || !res.data) {
+        const msgKey = res.error || 'Actions.unexpectedError';
+        setErrorMessage(msgKey);
+        toast({
+          variant: 'destructive',
+          title: t('ScanForm.analysisFailedTitle'),
+          description: t(msgKey),
+        });
+      } else {
+        setResultData(res.data);
+        if (res.data.foodItem) {
+          const scale =
+            res.data.estimatedWeightGrams > 0 ? 100 / res.data.estimatedWeightGrams : 1;
+          saveToCache(res.data.foodItem, {
+            foodItem: res.data.foodItem,
+            nutrients: res.data.nutrients.map((n) => ({
+              ...n,
+              amount: Number((n.amount * scale).toFixed(2)),
+            })),
+            dataSource: res.data.dataSource,
+            source: res.data.source,
+            glycemicIndex: res.data.glycemicIndex,
+          });
+        }
+      }
+    } finally {
+      setIsPending(false);
+    }
+  };
+
   const showSubmit = previewUrl && !isPending && !isProcessing;
 
   return (
     <div className="space-y-8">
       <Card className="border-border/50">
         <CardContent className="pt-6">
-          <form action={formAction} className="space-y-6">
-            <div className="relative">
-              <FileUploader onFileSelect={handleFileSelect} previewUrl={previewUrl} disabled={isPending || isProcessing} />
-              
-              {errorVisible && state.status === 'error' && state.message && (
-                <div className="absolute top-1/2 right-4 -translate-y-1/2 z-20 max-w-[200px] animate-in fade-in zoom-in duration-300">
-                   <Alert variant="destructive" className="shadow-xl border-2">
-                    <AlertTitle className="text-xs font-bold">{t('ScanForm.errorTitle')}</AlertTitle>
-                    <AlertDescription className="text-[10px] leading-tight">
-                      {t(state.message, state.messageValues)}
-                    </AlertDescription>
-                  </Alert>
-                </div>
-              )}
+          <form onSubmit={handleEstimate} className="space-y-6">
+            <div className="flex items-center justify-end gap-2">
+              <Globe className="h-4 w-4 text-muted-foreground" />
+              <Select value={countryCode} onValueChange={handleCountryChange}>
+                <SelectTrigger className="w-[210px] min-h-11" aria-label="Country table">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {SUPPORTED_COUNTRIES.map((c) => (
+                    <SelectItem key={c.code} value={c.code}>
+                      {c.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
-            <input type="hidden" name="image" value={previewUrl || ''} />
-            <input type="hidden" name="locale" value={locale} />
-            <input type="hidden" name="latitude" value={location?.latitude?.toString() || ''} />
-            <input type="hidden" name="longitude" value={location?.longitude?.toString() || ''} />
-            
+            <FileUploader
+              onFileSelect={handleFileSelect}
+              onDataUrlSelect={handleDataUrlReady}
+              previewUrl={previewUrl}
+              disabled={isPending || isProcessing}
+            />
+
+            {errorMessage && (
+              <Alert variant="destructive">
+                <AlertTitle>{t('ScanForm.errorTitle')}</AlertTitle>
+                <AlertDescription>{t(errorMessage)}</AlertDescription>
+              </Alert>
+            )}
+
             {isProcessing && (
-              <Button disabled className="w-full h-12 bg-muted text-muted-foreground">
+              <Button disabled className="w-full min-h-12 bg-muted text-muted-foreground">
                 <Loader2 className="mr-2 h-5 w-5 animate-spin" />
                 {locale === 'es' ? 'Procesando imagen...' : 'Processing image...'}
               </Button>
             )}
 
             {showSubmit && (
-              <Button type="submit" className="w-full bg-primary hover:bg-primary/90 font-bold tracking-wider uppercase h-12">
+              <Button
+                type="submit"
+                className="w-full bg-primary hover:bg-primary/90 font-bold tracking-wider uppercase min-h-12"
+              >
                 <Scale className="mr-2 h-5 w-5" />
                 {t('PortionEstimator.analyzeButton')}
               </Button>
@@ -149,7 +178,7 @@ export function PortionEstimatorForm() {
 
             {isPending && (
               <div className="space-y-4">
-                <Button disabled className="w-full h-12">
+                <Button disabled className="w-full min-h-12">
                   <Sparkles className="mr-2 h-5 w-5 animate-spin" />
                   {t('PortionEstimator.analyzingButton')}
                 </Button>
@@ -163,11 +192,11 @@ export function PortionEstimatorForm() {
         </CardContent>
       </Card>
 
-      {resultsVisible && state.status === 'success' && state.data && (
-        <PortionResultCard 
-          result={state.data} 
-          originalImage={previewUrl} 
-          location={location}
+      {resultData && (
+        <PortionResultCard
+          result={resultData}
+          originalImage={previewUrl}
+          countryCode={countryCode}
         />
       )}
     </div>

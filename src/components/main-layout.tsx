@@ -34,7 +34,7 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur-sm">
+      <header className="sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur-sm safe-area-top">
         <div className="container mx-auto flex h-16 items-center justify-between px-4">
           <Link href="/" className="flex items-center gap-2">
             <Logo className="h-8 w-8 text-primary" />
@@ -72,7 +72,7 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
       </header>
       <main className="flex-1">{children}</main>
       <SiteFooter />
-      <footer className="sticky bottom-0 z-40 w-full border-t bg-background/95 md:hidden">
+      <footer className="sticky bottom-0 z-40 w-full border-t bg-background/95 md:hidden safe-area-bottom">
         <nav className={cn(
           "container mx-auto grid items-center justify-items-center gap-0.5 px-1 py-2",
           !mounted
@@ -90,7 +90,7 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  'flex flex-col items-center gap-1 rounded-md p-1 text-[9px] sm:text-[10px] font-medium transition-colors text-center w-full min-w-0',
+                  'flex flex-col items-center justify-center gap-1 rounded-md p-1.5 min-h-12 text-[10px] font-medium transition-colors text-center w-full min-w-0',
                   isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
                 )}
               >
@@ -100,7 +100,7 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
             );
           })}
           <TokenDialog>
-             <button className="flex flex-col items-center gap-1 rounded-md p-1 text-[9px] sm:text-[10px] font-medium text-muted-foreground hover:text-foreground text-center w-full min-w-0">
+             <button className="flex flex-col items-center justify-center gap-1 rounded-md p-1.5 min-h-12 text-[10px] font-medium text-muted-foreground hover:text-foreground text-center w-full min-w-0">
                <KeyRound className="h-5 w-5 shrink-0" />
                <span className="truncate w-full px-0.5 leading-tight">{t('Navigation.token')}</span>
              </button>

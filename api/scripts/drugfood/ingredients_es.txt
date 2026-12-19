@@ -1,0 +1,54 @@
+# Principios activos iniciales (nombres tal como suelen figurar en CIMA; ajusta los que den "sin resultados")
+# Diabetes
+metformina
+glimepirida
+gliclazida
+sitagliptina
+empagliflozina
+# Tiroides
+levotiroxina
+# Anticoagulantes / antiagregantes
+acenocumarol
+warfarina
+clopidogrel
+# Cardiovascular
+enalapril
+ramipril
+losartan
+amlodipino
+hidroclorotiazida
+furosemida
+espironolactona
+bisoprolol
+atenolol
+carvedilol
+digoxina
+atorvastatina
+simvastatina
+rosuvastatina
+# Digestivo
+omeprazol
+pantoprazol
+# Analgesicos / antiinflamatorios
+paracetamol
+ibuprofeno
+naproxeno
+diclofenaco
+# Antibioticos
+amoxicilina
+azitromicina
+ciprofloxacino
+levofloxacino
+doxiciclina
+metronidazol
+# Otros frecuentes
+prednisona
+alendronico
+hierro
+carbamazepina
+litio
+sertralina
+fluoxetina
+montelukast
+cetirizina
+metotrexato
