@@ -75,10 +75,19 @@ flowchart TB
 
 > Ejecuta todo directamente en **Google Cloud Shell** (`https://shell.cloud.google.com`) o en tu terminal local con `gcloud` y `git`. **No necesitas `firebase-tools` ni configurar Firebase.**
 
-### Paso 0 — Presupuesto, variables y clonado del repositorio
+### Paso 0 — Facturación (Billing), presupuesto, limpieza opcional y clonado
 
-1. En **Google Cloud Console → Billing → Budgets & alerts**, crea un presupuesto mensual de **\$10 USD** para `<TU_PROJECT_ID>` con alertas al **50 %**, **80 %** y **100 %**.
-2. En Cloud Shell / terminal:
+1. **Habilitar Billing (obligatorio para Cloud Run, Cloud Build y Vertex AI):**
+   - Aunque la arquitectura opera dentro del **Always Free Tier (\$0 fijos)**, Google Cloud exige una **cuenta de facturación vinculada** para permitir despliegues de Cloud Run.
+   - Ve a **Google Cloud Console → Billing → Link a billing account** para `<TU_PROJECT_ID>` y crea enseguida un **Budget de \$10 USD/mes** con alertas al **50 %**, **80 %** y **100 %**.
+2. *(Opcional — empezar limpio si hubo despliegues previos)* Usa el script seguro con dry-run por defecto [`scripts/gcp-cleanup.sh`](../scripts/gcp-cleanup.sh) (nunca borra tu proyecto ni Firestore):
+   ```bash
+   export PROJECT_ID="<TU_PROJECT_ID>"
+   chmod +x scripts/gcp-cleanup.sh
+   ./scripts/gcp-cleanup.sh             # Simulación (no borra nada)
+   ./scripts/gcp-cleanup.sh --execute   # Limpia servicios previos de Cloud Run, Artifact Registry y métricas
+   ```
+3. En Cloud Shell / terminal:
 
 ```bash
 export PROJECT_ID="<TU_PROJECT_ID>"
