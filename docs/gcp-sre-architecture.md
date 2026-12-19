@@ -117,9 +117,12 @@ gcloud services enable \
 ### Paso 2 — Crear Service Account de mínimo privilegio (Cloud Run y Cloud Build)
 
 ```bash
-gcloud iam service-accounts create nutrimm-api-sa \
-  --display-name="NutriM&M Cloud Run Service" \
-  --project="$PROJECT_ID" || true
+# Crear nutrimm-api-sa solo si no existe (idempotente)
+if ! gcloud iam service-accounts describe "nutrimm-api-sa@${PROJECT_ID}.iam.gserviceaccount.com" --project="$PROJECT_ID" >/dev/null 2>&1; then
+  gcloud iam service-accounts create nutrimm-api-sa \
+    --display-name="NutriM&M Cloud Run Service" \
+    --project="$PROJECT_ID"
+fi
 
 gcloud projects add-iam-policy-binding "$PROJECT_ID" \
   --member="serviceAccount:nutrimm-api-sa@${PROJECT_ID}.iam.gserviceaccount.com" \
@@ -143,11 +146,14 @@ done
 ### Paso 3 — Crear Artifact Registry con limpieza automática (`keep-last-3`)
 
 ```bash
-gcloud artifacts repositories create nutrimm \
-  --repository-format=docker \
-  --location="$REGION" \
-  --description="Contenedor unificado NutriM&M" \
-  --project="$PROJECT_ID" || true
+# Crear repositorio Docker solo si no existe (idempotente)
+if ! gcloud artifacts repositories describe nutrimm --location="$REGION" --project="$PROJECT_ID" >/dev/null 2>&1; then
+  gcloud artifacts repositories create nutrimm \
+    --repository-format=docker \
+    --location="$REGION" \
+    --description="Contenedor unificado NutriM&M" \
+    --project="$PROJECT_ID"
+fi
 
 cat <<'EOF' > /tmp/ar-cleanup-policy.json
 [

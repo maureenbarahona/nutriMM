@@ -3,9 +3,9 @@
 #
 # Usage:
 #   export PROJECT_ID="<TU_PROJECT_ID>"
-#   ./scripts/gcp-cleanup.sh                    # Dry-run: inspects and prints what would be cleaned
-#   ./scripts/gcp-cleanup.sh --execute          # Deletes old Cloud Run services, Artifact Registry repo & log metrics
-#   ./scripts/gcp-cleanup.sh --execute --include-iam   # Also removes nutrimm-api-sa and its IAM bindings
+#   ./scripts/gcp-cleanup.sh                # Dry-run: inspects and prints what would be cleaned
+#   ./scripts/gcp-cleanup.sh --execute      # Cleans Cloud Run, Artifact Registry, log metrics & nutrimm-api-sa
+#   ./scripts/gcp-cleanup.sh --execute --keep-iam   # Keeps nutrimm-api-sa and its IAM bindings
 #
 # Safety guarantees:
 #   - NEVER deletes the GCP project or billing account.
@@ -16,12 +16,13 @@ set -euo pipefail
 PROJECT_ID="${PROJECT_ID:-}"
 REGION="${REGION:-us-central1}"
 EXECUTE=false
-INCLUDE_IAM=false
+KEEP_IAM=false
 
 for arg in "$@"; do
   case "$arg" in
     --execute) EXECUTE=true ;;
-    --include-iam) INCLUDE_IAM=true ;;
+    --keep-iam) KEEP_IAM=true ;;
+    --include-iam) KEEP_IAM=false ;;
     -h|--help)
       sed -n '2,12p' "$0"
       exit 0
@@ -95,17 +96,20 @@ else
 fi
 run_cmd gcloud logging sinks update _Default --remove-exclusions=exclude-health-debug --project="$PROJECT_ID"
 
-# 4. Optional IAM / Service Account cleanup
-if [[ "$INCLUDE_IAM" == "true" ]]; then
+# 4. IAM / Service Account cleanup (cleaned by default unless --keep-iam is passed)
+SA_EMAIL="nutrimm-api-sa@${PROJECT_ID}.iam.gserviceaccount.com"
+if [[ "$KEEP_IAM" == "false" ]]; then
   echo "--- 4. Service Account e IAM (nutrimm-api-sa) ---"
-  SA_EMAIL="nutrimm-api-sa@${PROJECT_ID}.iam.gserviceaccount.com"
-  run_cmd gcloud projects remove-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${SA_EMAIL}" --role="roles/aiplatform.user"
-  run_cmd gcloud projects remove-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${SA_EMAIL}" --role="roles/datastore.user"
-  run_cmd gcloud iam service-accounts delete "$SA_EMAIL" --project="$PROJECT_ID" --quiet
+  if gcloud iam service-accounts describe "$SA_EMAIL" --project="$PROJECT_ID" >/dev/null 2>&1; then
+    run_cmd gcloud projects remove-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${SA_EMAIL}" --role="roles/aiplatform.user"
+    run_cmd gcloud projects remove-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${SA_EMAIL}" --role="roles/datastore.user"
+    run_cmd gcloud iam service-accounts delete "$SA_EMAIL" --project="$PROJECT_ID" --quiet
+  else
+    echo "  (no existe Service Account: nutrimm-api-sa)"
+  fi
 else
-  echo "--- 4. Service Account (conservada) ---"
-  echo "  Se conserva nutrimm-api-sa y Firestore (default) para evitar recrear permisos."
-  echo "  (Usa --include-iam si también deseas eliminar nutrimm-api-sa.)"
+  echo "--- 4. Service Account (conservada por --keep-iam) ---"
+  echo "  Se conserva nutrimm-api-sa y Firestore (default)."
 fi
 
 echo
