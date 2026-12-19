@@ -5,6 +5,14 @@ import { loadConfig } from '../src/config.js';
 import type { AuthVerifier } from '../src/middleware/auth.js';
 import type { QuotaStore } from '../src/middleware/quota.js';
 import type { NutritionService } from '../src/agents/nutrition-service.js';
+import type { TextCacheStore } from '../src/cache/text-cache.js';
+
+const noopTextCache: TextCacheStore = {
+  async get() {
+    return null;
+  },
+  async set() {},
+};
 
 const TINY_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -76,6 +84,7 @@ test('GET /health returns ok without auth', async () => {
     config: loadConfig({}),
     authVerifier: mockVerifier,
     quotaStore: createMemoryQuotaStore(),
+    textCache: noopTextCache,
     nutritionService: mockService,
   });
 
@@ -91,6 +100,7 @@ test('POST /v1/analyze-text rejects missing and invalid Bearer token with 401', 
     config: loadConfig({}),
     authVerifier: mockVerifier,
     quotaStore: createMemoryQuotaStore(),
+    textCache: noopTextCache,
     nutritionService: mockService,
   });
 
@@ -117,6 +127,7 @@ test('ENFORCE_APPCHECK=true rejects requests missing X-Firebase-AppCheck', async
     config: loadConfig({ ENFORCE_APPCHECK: 'true' }),
     authVerifier: mockVerifier,
     quotaStore: createMemoryQuotaStore(),
+    textCache: noopTextCache,
     nutritionService: mockService,
   });
 
@@ -147,6 +158,7 @@ test('Daily quota enforces 429 when limit is exceeded', async () => {
     config: loadConfig({ DAILY_QUOTA_LIMIT: '2' }),
     authVerifier: mockVerifier,
     quotaStore: createMemoryQuotaStore(),
+    textCache: noopTextCache,
     nutritionService: mockService,
   });
 
@@ -177,6 +189,7 @@ test('CORS allows Capacitor and configured origins and blocks unknown origins', 
     config: loadConfig({}),
     authVerifier: mockVerifier,
     quotaStore: createMemoryQuotaStore(),
+    textCache: noopTextCache,
     nutritionService: mockService,
   });
 
@@ -194,6 +207,7 @@ test('All /v1 endpoints validate payloads and return structured data', async () 
     config: loadConfig({ DAILY_QUOTA_LIMIT: '10' }),
     authVerifier: mockVerifier,
     quotaStore: createMemoryQuotaStore(),
+    textCache: noopTextCache,
     nutritionService: mockService,
   });
 

@@ -62,8 +62,6 @@ const dataUriImageSchema = z
 export const AnalyzeImageRequestSchema = z.object({
   image: dataUriImageSchema,
   countryCode: z.string().min(2).max(3).optional(),
-  latitude: z.number().optional(),
-  longitude: z.number().optional(),
   locale: z.enum(['es', 'en']).default('es'),
 });
 export type AnalyzeImageRequest = z.infer<typeof AnalyzeImageRequestSchema>;
@@ -71,8 +69,6 @@ export type AnalyzeImageRequest = z.infer<typeof AnalyzeImageRequestSchema>;
 export const AnalyzeTextRequestSchema = z.object({
   foodName: z.string().trim().min(2).max(150),
   countryCode: z.string().min(2).max(3).optional(),
-  latitude: z.number().optional(),
-  longitude: z.number().optional(),
   locale: z.enum(['es', 'en']).default('es'),
 });
 export type AnalyzeTextRequest = z.infer<typeof AnalyzeTextRequestSchema>;
@@ -81,8 +77,6 @@ export const EstimatePortionsRequestSchema = z.object({
   image: dataUriImageSchema,
   overrideFoodItem: z.string().trim().max(150).optional(),
   countryCode: z.string().min(2).max(3).optional(),
-  latitude: z.number().optional(),
-  longitude: z.number().optional(),
   locale: z.enum(['es', 'en']).default('es'),
 });
 export type EstimatePortionsRequest = z.infer<typeof EstimatePortionsRequestSchema>;

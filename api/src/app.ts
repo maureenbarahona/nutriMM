@@ -12,11 +12,17 @@ import { createAuthMiddleware, type AuthUser, type AuthVerifier } from './middle
 import { createQuotaMiddleware, type QuotaCheckResult, type QuotaStore } from './middleware/quota.js';
 import { createAdkNutritionService, type NutritionService } from './agents/nutrition-service.js';
 import type { FoodLookupFn } from './agents/food-lookup.js';
+import {
+  buildTextCacheKey,
+  firestoreTextCacheStore,
+  type TextCacheStore,
+} from './cache/text-cache.js';
 
 export interface AppDependencies {
   config: ApiConfig;
   authVerifier?: AuthVerifier;
   quotaStore?: QuotaStore;
+  textCache?: TextCacheStore;
   nutritionService?: NutritionService;
   lookupFood?: FoodLookupFn;
 }
@@ -104,7 +110,18 @@ export function createApp(deps: AppDependencies) {
       return c.json({ error: 'Actions.foodNameRequired', details: parsed.error.flatten() }, 400);
     }
     try {
+      const cache = deps.textCache ?? firestoreTextCacheStore;
+      const cacheKey = buildTextCacheKey(
+        parsed.data.foodName,
+        parsed.data.countryCode,
+        parsed.data.locale
+      );
+      const cached = await cache.get(cacheKey);
+      if (cached) {
+        return c.json({ data: cached });
+      }
       const data = await service.analyzeText(parsed.data);
+      await cache.set(cacheKey, data);
       return c.json({ data });
     } catch (error) {
       console.error('POST /v1/analyze-text error:', error);

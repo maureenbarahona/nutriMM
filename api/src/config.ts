@@ -1,3 +1,6 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 export interface ApiConfig {
   port: number;
   allowedOrigins: string[];
@@ -7,6 +10,7 @@ export interface ApiConfig {
   gcpProject: string | undefined;
   gcpLocation: string;
   modelName: string;
+  foodDbPath: string;
   maxBodyBytes: number;
 }
 
@@ -34,6 +38,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     gcpProject: env.GOOGLE_CLOUD_PROJECT || env.FIREBASE_PROJECT_ID || env.GCLOUD_PROJECT,
     gcpLocation: env.GOOGLE_CLOUD_LOCATION || 'us-central1',
     modelName: env.MODEL_NAME || 'gemini-2.5-flash-lite',
+    foodDbPath:
+      env.FOOD_DB_PATH ||
+      path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'data', 'foods.db'),
     maxBodyBytes: 10 * 1024 * 1024, // 10 MB for base64 food photos
   };
 }

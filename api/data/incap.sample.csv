@@ -1,0 +1,6 @@
+id,country_table,name_local,name_en,aliases,category,kcal,protein,fat,carbs,fiber,sugar,sodium,calcium,iron,zinc,vitamin_a,vitamin_c,potassium,water_pct,glycemic_index,source_ref
+INCAP-DUMMY-001,INCAP,Frijol rojo cocido (DUMMY),Cooked red beans (DUMMY),frijoles rojos;habichuelas rojas;porotos rojos,Leguminosas,127,8.7,0.5,22.8,6.4,0.3,2,28,2.2,1.0,0,1.2,405,66.9,29,DUMMY - Reemplazar con CSV oficial INCAP
+INCAP-DUMMY-002,INCAP,Tortilla de maíz (DUMMY),Corn tortilla (DUMMY),tortillas;tortilla nixtamalizada,Cereales,218,5.7,2.8,44.6,6.3,0.9,45,81,1.2,1.0,0,0,186,45.9,52,DUMMY - Reemplazar con CSV oficial INCAP
+INCAP-DUMMY-003,INCAP,Plátano maduro cocido (DUMMY),Cooked ripe plantain (DUMMY),platano;tajadas;macho maduro,Raíces y tubérculos,116,0.8,0.2,31.2,2.3,14.0,5,2,0.6,0.1,45,10.9,465,67.3,68,DUMMY - Reemplazar con CSV oficial INCAP
+INCAP-DUMMY-004,INCAP,Aguacate criollo (DUMMY),Avocado (DUMMY),palta;aguacate hass,Frutas,160,2.0,14.7,8.5,6.7,0.7,7,12,0.6,0.6,7,10.0,485,73.2,15,DUMMY - Reemplazar con CSV oficial INCAP
+INCAP-DUMMY-005,INCAP,Arroz blanco cocido (DUMMY),Cooked white rice (DUMMY),arroz;arroz cocinado,Cereales,130,2.7,0.3,28.2,0.4,0.1,1,10,0.2,0.5,0,0,35,68.4,73,DUMMY - Reemplazar con CSV oficial INCAP
