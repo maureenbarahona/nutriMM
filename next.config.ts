@@ -1,9 +1,10 @@
 import type { NextConfig } from 'next';
 
-const isAndroidExport = process.env.BUILD_TARGET === 'android';
+const isStaticExport =
+  process.env.BUILD_TARGET === 'android' || process.env.BUILD_TARGET === 'static';
 
 const nextConfig: NextConfig = {
-  ...(isAndroidExport ? { output: 'export', trailingSlash: true } : {}),
+  ...(isStaticExport ? { output: 'export', trailingSlash: true } : {}),
   typescript: {
     ignoreBuildErrors: false,
   },

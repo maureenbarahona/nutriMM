@@ -8,6 +8,14 @@ import { writeStructuredLog } from './middleware/logger.js';
 
 const config = loadConfig();
 
+if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
+  writeStructuredLog({
+    severity: 'WARNING',
+    message:
+      'SESSION_SECRET is not set; using an ephemeral per-instance secret. Set SESSION_SECRET in Cloud Run so anonymous sessions persist across restarts.',
+  });
+}
+
 let lookupFood;
 if (fs.existsSync(config.foodDbPath)) {
   const db = createSqliteFoodLookup(config.foodDbPath);
@@ -38,11 +46,12 @@ serve(
   (info) => {
     writeStructuredLog({
       severity: 'INFO',
-      message: 'NutriM&M API listening',
+      message: 'NutriM&M unified GCP service listening',
       address: info.address,
       port: info.port,
       vertexAi: config.useVertexAi,
-      appCheck: config.enforceAppCheck,
+      recaptchaEnforced: config.enforceRecaptcha,
+      staticFrontend: Boolean(config.staticDir),
       model: config.modelName,
       region: config.gcpLocation,
     });

@@ -26,48 +26,49 @@
 
 ---
 
-## Arquitectura actual
+## Arquitectura actual (100 % GCP puro — cero Firebase)
 
-NutriM&M separa el **frontend** (Next.js 16 App Router en Firebase App Hosting + export estático para Capacitor Android, sin SDKs de IA ni secretos) del **backend independiente** (`/api`, Node 22 + Hono + `@google/adk` en Cloud Run `us-central1`), compartiendo esquemas Zod y matemática nutricional determinística en `shared/`.
+NutriM&M empaqueta el **frontend estático** (Next.js 16 App Router, sin SDKs de IA ni de Firebase) y el **backend** (`/api`, Node 22 + Hono + `@google/adk` + SQLite FTS5) en **un único servicio de Google Cloud Run (`us-central1`, Tier 1)**, compartiendo esquemas Zod y matemática nutricional determinística en `shared/`.
 
 ```mermaid
 flowchart TB
     subgraph Clients["Clientes (Web + Capacitor Android)"]
-        WEB["Frontend Next.js 16 (Firebase App Hosting: nutrisnap)"]
+        WEB["Web App (mismo origen Cloud Run · 0 CORS)"]
         APK["App Android (Capacitor · capacitor://localhost)"]
-        LS["Storage local (nutrimm-food-log, caché LRU, locale)"]
+        LS["Storage local (nutrimm-food-log, caché LRU, perfil, locale)"]
         WEB --> LS
         APK --> LS
     end
 
-    subgraph API["Backend Cloud Run: nutrimm-api (us-central1, Tier 1)"]
+    subgraph CR["Cloud Run Único: nutrimm (us-central1, Tier 1, min=0)"]
+        STATIC["Frontend Next.js estático (out/)"]
         LOG["Logs JSON estructurados (Cloud Logging)"]
-        CORS["CORS (App Hosting + Capacitor)"]
-        AUTH["Firebase Auth ID Token + App Check opcional"]
-        QUOTA["Cuota diaria por uid (Firestore -> 429)"]
+        SESS["POST /v1/session (HMAC-SHA256) + reCAPTCHA opcional"]
+        QUOTA["Cuota diaria por uid + IP hasheada (Firestore -> 429)"]
         IMG["sharp: reescalado <= 1024 px JPEG"]
         ADK["Google ADK (@google/adk) + tool lookup_food"]
         SQLITE["SQLite FTS5 embebida (INCAP / USDA, $0/mes)"]
         MATH["shared/nutrition-math.ts (IMC + Mifflin-St Jeor)"]
-        LOG --> CORS --> AUTH --> QUOTA --> IMG --> ADK
+        STATIC -. "/v1/*" .-> LOG
+        LOG --> SESS --> QUOTA --> IMG --> ADK
         ADK --> SQLITE
         QUOTA --> MATH
     end
 
     subgraph GCP["Google Cloud Platform — <TU_PROJECT_ID> (us-central1)"]
         VAI["Vertex AI (gemini-2.5-flash-lite vía ADC)"]
-        FS["Cloud Firestore (quotas + textCache TTL 30d)"]
+        FS["Cloud Firestore nativo (@google-cloud/firestore, TTL 30d)"]
         MON["Cloud Monitoring (Uptime + 5xx + p95 + 429 + Budget)"]
         ADK --> VAI
         QUOTA --> FS
         LOG --> MON
     end
 
-    WEB -- "HTTPS JSON + Bearer Token" --> LOG
+    WEB -- "HTTPS gestionado gratis" --> STATIC
     APK -- "HTTPS JSON + Bearer Token" --> LOG
 ```
 
-> **Guía completa SRE, región óptima para Honduras, costos y alertas:** consulta [`docs/gcp-sre-architecture.md`](docs/gcp-sre-architecture.md).
+> **Guía completa SRE 100 % GCP (sin Firebase), región óptima para Honduras, costos y alertas:** consulta [`docs/gcp-sre-architecture.md`](docs/gcp-sre-architecture.md).
 
 ### Decisiones técnicas clave
 
@@ -324,14 +325,13 @@ npx cap open android
 
 ---
 
-## Despliegue en Google Cloud (SRE Cost-Optimal)
+## Despliegue en Google Cloud (100 % GCP Puro, SRE Cost-Optimal)
 
-Toda la arquitectura de producción, selección de región para Honduras (**`us-central1`**), estimación de costos (**\$0–\$3 USD/mes** en fase inicial), permisos IAM de mínimo privilegio (`nutrimm-api-sa`), limpieza automática de Artifact Registry, logs estructurados, Uptime Checks y alertas están documentados paso a paso en **[`docs/gcp-sre-architecture.md`](docs/gcp-sre-architecture.md)**.
+Toda la arquitectura de producción sin Firebase, selección de región para Honduras (**`us-central1`**), estimación de costos (**\$0–\$3 USD/mes**), permisos IAM de mínimo privilegio (`nutrimm-api-sa`), limpieza automática de Artifact Registry, logs estructurados, Uptime Checks y alertas están documentados paso a paso en **[`docs/gcp-sre-architecture.md`](docs/gcp-sre-architecture.md)**.
 
 Archivos clave de despliegue:
-- [`api/cloudbuild.yaml`](api/cloudbuild.yaml) y [`api/Dockerfile`](api/Dockerfile): construyen el backend con `shared/` y `foods.db` (SQLite FTS5) embebida.
-- [`apphosting.yaml`](apphosting.yaml) y [`firebase.json`](firebase.json): configuración de Firebase App Hosting (`nutrisnap`, `minInstances: 0`, `maxInstances: 2`, `512 MiB`, sin secretos `GEMINI_API_KEY`).
-- [`firestore.rules`](firestore.rules): reglas de seguridad desplegadas junto a App Hosting mediante `npx -y firebase-tools@latest deploy --only apphosting,firestore:rules --project <TU_PROJECT_ID> --non-interactive`.
+- [`Dockerfile`](Dockerfile) y [`cloudbuild.yaml`](cloudbuild.yaml): construyen el contenedor unificado (Next.js `out/` + `/api` + `foods.db` SQLite FTS5) en un solo paso con `gcloud builds submit`.
+- [`.dockerignore`](.dockerignore): reduce el contexto de subida a `< 1 MB`.
 
 ---
 

@@ -1,11 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
-import type { AuthVerifier } from '../src/middleware/auth.js';
+import {
+  issueSignedSessionToken,
+  verifySignedSessionToken,
+  type SessionVerifier,
+} from '../src/middleware/session.js';
 import type { QuotaStore } from '../src/middleware/quota.js';
 import type { NutritionService } from '../src/agents/nutrition-service.js';
 import type { TextCacheStore } from '../src/cache/text-cache.js';
+
+const TEST_SECRET = 'test-hmac-secret-at-least-32-chars-long';
 
 const noopTextCache: TextCacheStore = {
   async get() {
@@ -33,13 +42,13 @@ function createMemoryQuotaStore(): QuotaStore {
   };
 }
 
-const mockVerifier: AuthVerifier = {
-  async verifyIdToken(token) {
-    if (token === 'valid-token') return { uid: 'user-1', claims: {} };
+const mockVerifier: SessionVerifier = {
+  async verifyToken(token) {
+    if (token === 'valid-token') return { uid: 'user-1' };
     throw new Error('Invalid token');
   },
-  async verifyAppCheckToken(token) {
-    if (token !== 'valid-appcheck') throw new Error('Invalid AppCheck');
+  async verifyRecaptchaToken(token) {
+    if (token !== 'valid-recaptcha-token') throw new Error('Invalid reCAPTCHA');
   },
 };
 
@@ -82,7 +91,7 @@ const mockService: NutritionService = {
 test('GET /health returns ok without auth', async () => {
   const app = createApp({
     config: loadConfig({}),
-    authVerifier: mockVerifier,
+    sessionVerifier: mockVerifier,
     quotaStore: createMemoryQuotaStore(),
     textCache: noopTextCache,
     nutritionService: mockService,
@@ -90,15 +99,56 @@ test('GET /health returns ok without auth', async () => {
 
   const res = await app.request('/health');
   assert.equal(res.status, 200);
-  const body = (await res.json()) as { status: string; appCheckEnforced: boolean };
+  const body = (await res.json()) as {
+    status: string;
+    recaptchaEnforced: boolean;
+    staticFrontend: boolean;
+  };
   assert.equal(body.status, 'ok');
-  assert.equal(body.appCheckEnforced, false);
+  assert.equal(body.recaptchaEnforced, false);
+  assert.equal(body.staticFrontend, false);
+});
+
+test('POST /v1/session issues verifiable HMAC-SHA256 token and protects /v1/* endpoints', async () => {
+  const app = createApp({
+    config: loadConfig({ SESSION_SECRET: TEST_SECRET }),
+    quotaStore: createMemoryQuotaStore(),
+    textCache: noopTextCache,
+    nutritionService: mockService,
+  });
+
+  const sessionRes = await app.request('/v1/session', { method: 'POST' });
+  assert.equal(sessionRes.status, 200);
+  const sessionBody = (await sessionRes.json()) as {
+    data: { token: string; uid: string; expiresAt: string };
+  };
+  assert.ok(sessionBody.data.token.startsWith('v1.'));
+  assert.ok(sessionBody.data.uid.startsWith('anon_'));
+
+  const verified = verifySignedSessionToken(sessionBody.data.token, TEST_SECRET);
+  assert.equal(verified.uid, sessionBody.data.uid);
+
+  // Tampered or wrong-secret tokens fail verification
+  assert.throws(() => verifySignedSessionToken(sessionBody.data.token, 'wrong-secret'));
+  const expired = issueSignedSessionToken(TEST_SECRET, -10, 'anon_old');
+  assert.throws(() => verifySignedSessionToken(expired.token, TEST_SECRET));
+
+  // Valid signed token unlocks /v1/analyze-text
+  const okRes = await app.request('/v1/analyze-text', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${sessionBody.data.token}`,
+    },
+    body: JSON.stringify({ foodName: 'Manzana' }),
+  });
+  assert.equal(okRes.status, 200);
 });
 
 test('POST /v1/analyze-text rejects missing and invalid Bearer token with 401', async () => {
   const app = createApp({
     config: loadConfig({}),
-    authVerifier: mockVerifier,
+    sessionVerifier: mockVerifier,
     quotaStore: createMemoryQuotaStore(),
     textCache: noopTextCache,
     nutritionService: mockService,
@@ -122,10 +172,10 @@ test('POST /v1/analyze-text rejects missing and invalid Bearer token with 401', 
   assert.equal(badAuth.status, 401);
 });
 
-test('ENFORCE_APPCHECK=true rejects requests missing X-Firebase-AppCheck', async () => {
+test('ENFORCE_RECAPTCHA=true rejects requests missing X-Recaptcha-Token', async () => {
   const app = createApp({
-    config: loadConfig({ ENFORCE_APPCHECK: 'true' }),
-    authVerifier: mockVerifier,
+    config: loadConfig({ ENFORCE_RECAPTCHA: 'true' }),
+    sessionVerifier: mockVerifier,
     quotaStore: createMemoryQuotaStore(),
     textCache: noopTextCache,
     nutritionService: mockService,
@@ -146,7 +196,7 @@ test('ENFORCE_APPCHECK=true rejects requests missing X-Firebase-AppCheck', async
     headers: {
       'Content-Type': 'application/json',
       Authorization: 'Bearer valid-token',
-      'X-Firebase-AppCheck': 'valid-appcheck',
+      'X-Recaptcha-Token': 'valid-recaptcha-token',
     },
     body: JSON.stringify({ foodName: 'Manzana' }),
   });
@@ -156,7 +206,7 @@ test('ENFORCE_APPCHECK=true rejects requests missing X-Firebase-AppCheck', async
 test('Daily quota enforces 429 when limit is exceeded', async () => {
   const app = createApp({
     config: loadConfig({ DAILY_QUOTA_LIMIT: '2' }),
-    authVerifier: mockVerifier,
+    sessionVerifier: mockVerifier,
     quotaStore: createMemoryQuotaStore(),
     textCache: noopTextCache,
     nutritionService: mockService,
@@ -187,7 +237,7 @@ test('Daily quota enforces 429 when limit is exceeded', async () => {
 test('CORS allows Capacitor and configured origins and blocks unknown origins', async () => {
   const app = createApp({
     config: loadConfig({}),
-    authVerifier: mockVerifier,
+    sessionVerifier: mockVerifier,
     quotaStore: createMemoryQuotaStore(),
     textCache: noopTextCache,
     nutritionService: mockService,
@@ -205,7 +255,7 @@ test('CORS allows Capacitor and configured origins and blocks unknown origins', 
 test('All /v1 endpoints validate payloads and return structured data', async () => {
   const app = createApp({
     config: loadConfig({ DAILY_QUOTA_LIMIT: '10' }),
-    authVerifier: mockVerifier,
+    sessionVerifier: mockVerifier,
     quotaStore: createMemoryQuotaStore(),
     textCache: noopTextCache,
     nutritionService: mockService,
@@ -251,4 +301,34 @@ test('All /v1 endpoints validate payloads and return structured data', async () 
     }),
   });
   assert.equal(bmiRes.status, 200);
+});
+
+test('Unified static frontend serves Next.js out/ routes and blocks directory traversal', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nutrimm-static-'));
+  try {
+    fs.mkdirSync(path.join(tmpDir, 'today'), { recursive: true });
+    fs.writeFileSync(path.join(tmpDir, 'index.html'), '<h1>Home</h1>');
+    fs.writeFileSync(path.join(tmpDir, 'today', 'index.html'), '<h1>Today</h1>');
+
+    const app = createApp({
+      config: loadConfig({ STATIC_DIR: tmpDir }),
+      sessionVerifier: mockVerifier,
+      quotaStore: createMemoryQuotaStore(),
+      textCache: noopTextCache,
+      nutritionService: mockService,
+    });
+
+    const homeRes = await app.request('/');
+    assert.equal(homeRes.status, 200);
+    assert.match(await homeRes.text(), /Home/);
+
+    const todayRes = await app.request('/today');
+    assert.equal(todayRes.status, 200);
+    assert.match(await todayRes.text(), /Today/);
+
+    const traversalRes = await app.request('/..%2F..%2Fetc%2Fpasswd');
+    assert.equal(traversalRes.status, 404);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

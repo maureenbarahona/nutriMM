@@ -1,0 +1,24 @@
+# Build unified NutriM&M container (Next.js static frontend + Cloud Run API + SQLite FTS5)
+# Usage (from repository root):
+#   gcloud builds submit --config cloudbuild.yaml --project <TU_PROJECT_ID> .
+
+substitutions:
+  _REGION: us-central1
+  _REPO: nutrimm
+  _IMAGE: nutrimm
+
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -f
+      - Dockerfile
+      - -t
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE}:latest
+      - .
+
+images:
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE}:latest
+
+options:
+  logging: CLOUD_LOGGING_ONLY

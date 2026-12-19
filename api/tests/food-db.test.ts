@@ -107,11 +107,10 @@ test('POST /v1/analyze-text uses shared textCache on second normalized call with
   let aiCalls = 0;
   const app = createApp({
     config: loadConfig({ DAILY_QUOTA_LIMIT: '10' }),
-    authVerifier: {
-      async verifyIdToken() {
-        return { uid: 'u1', claims: {} };
+    sessionVerifier: {
+      async verifyToken() {
+        return { uid: 'u1' };
       },
-      async verifyAppCheckToken() {},
     },
     quotaStore: {
       async consume(_uid, _date, limit) {

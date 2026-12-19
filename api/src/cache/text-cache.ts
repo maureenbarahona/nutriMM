@@ -1,6 +1,6 @@
-import { Timestamp } from 'firebase-admin/firestore';
+import { Timestamp } from '@google-cloud/firestore';
 import type { FoodAnalysis } from '../../../shared/schemas.js';
-import { getAdminDb } from '../firebase.js';
+import { getFirestoreDb } from '../firestore.js';
 import { resolveFoodTables } from '../db/country-map.js';
 import { normalizeSearchText } from '../db/normalize.js';
 
@@ -22,7 +22,7 @@ export function buildTextCacheKey(
 export const firestoreTextCacheStore: TextCacheStore = {
   async get(key: string): Promise<FoodAnalysis | null> {
     try {
-      const snap = await getAdminDb().collection('textCache').doc(key).get();
+      const snap = await getFirestoreDb().collection('textCache').doc(key).get();
       if (!snap.exists) return null;
       const expiresAt = snap.get('expiresAt') as Timestamp | undefined;
       if (expiresAt && expiresAt.toMillis() <= Date.now()) return null;
@@ -40,7 +40,7 @@ export const firestoreTextCacheStore: TextCacheStore = {
       const expiresAt = Timestamp.fromDate(
         new Date(Date.now() + ttlDays * 24 * 60 * 60 * 1000)
       );
-      await getAdminDb()
+      await getFirestoreDb()
         .collection('textCache')
         .doc(key)
         .set({

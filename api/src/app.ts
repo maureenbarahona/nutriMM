@@ -8,7 +8,12 @@ import {
   EstimatePortionsRequestSchema,
 } from '../../shared/schemas.js';
 import type { ApiConfig } from './config.js';
-import { createAuthMiddleware, type AuthUser, type AuthVerifier } from './middleware/auth.js';
+import {
+  createSessionAuthMiddleware,
+  issueSignedSessionToken,
+  type SessionUser,
+  type SessionVerifier,
+} from './middleware/session.js';
 import { createQuotaMiddleware, type QuotaCheckResult, type QuotaStore } from './middleware/quota.js';
 import { createRequestLoggerMiddleware, writeStructuredLog } from './middleware/logger.js';
 import { createAdkNutritionService, type NutritionService } from './agents/nutrition-service.js';
@@ -18,10 +23,11 @@ import {
   firestoreTextCacheStore,
   type TextCacheStore,
 } from './cache/text-cache.js';
+import { serveStaticFrontend } from './static-web.js';
 
 export interface AppDependencies {
   config: ApiConfig;
-  authVerifier?: AuthVerifier;
+  sessionVerifier?: SessionVerifier;
   quotaStore?: QuotaStore;
   textCache?: TextCacheStore;
   nutritionService?: NutritionService;
@@ -48,7 +54,7 @@ export function createApp(deps: AppDependencies) {
     deps.nutritionService ??
     createAdkNutritionService({ config, lookupFood: deps.lookupFood });
 
-  const app = new Hono<{ Variables: { user: AuthUser; quota: QuotaCheckResult } }>();
+  const app = new Hono<{ Variables: { user: SessionUser; quota: QuotaCheckResult } }>();
 
   app.use(
     '*',
@@ -66,7 +72,7 @@ export function createApp(deps: AppDependencies) {
         return config.allowedOrigins.includes(origin) ? origin : undefined;
       },
       allowMethods: ['GET', 'POST', 'OPTIONS'],
-      allowHeaders: ['Content-Type', 'Authorization', 'X-Firebase-AppCheck'],
+      allowHeaders: ['Content-Type', 'Authorization', 'X-Recaptcha-Token'],
       exposeHeaders: ['X-Quota-Limit', 'X-Quota-Remaining'],
       maxAge: 600,
     })
@@ -76,25 +82,46 @@ export function createApp(deps: AppDependencies) {
     c.json({
       status: 'ok',
       vertexAi: config.useVertexAi,
-      appCheckEnforced: config.enforceAppCheck,
+      recaptchaEnforced: config.enforceRecaptcha,
+      staticFrontend: Boolean(config.staticDir),
     })
   );
 
-  app.use(
-    '/v1/*',
-    bodyLimit({
-      maxSize: config.maxBodyBytes,
-      onError: (c) => c.json({ error: 'Payload too large (max 10MB).' }, 413),
-    }),
-    createAuthMiddleware({
-      enforceAppCheck: config.enforceAppCheck,
-      verifier: deps.authVerifier,
-    }),
-    createQuotaMiddleware({
-      dailyLimit: config.dailyQuotaLimit,
-      store: deps.quotaStore,
-    })
-  );
+  // Public stateless anonymous session endpoint (replaces Firebase Auth)
+  app.post('/v1/session', (c) => {
+    const issued = issueSignedSessionToken(config.sessionSecret, config.sessionTtlSeconds);
+    return c.json({ data: issued });
+  });
+
+  const authMiddleware = createSessionAuthMiddleware({
+    secret: config.sessionSecret,
+    enforceRecaptcha: config.enforceRecaptcha,
+    verifier: deps.sessionVerifier,
+  });
+
+  const quotaMiddleware = createQuotaMiddleware({
+    dailyLimit: config.dailyQuotaLimit,
+    store: deps.quotaStore,
+  });
+
+  const protectedPaths = [
+    '/v1/analyze-image',
+    '/v1/analyze-text',
+    '/v1/estimate-portions',
+    '/v1/bmi',
+  ];
+
+  for (const route of protectedPaths) {
+    app.use(
+      route,
+      bodyLimit({
+        maxSize: config.maxBodyBytes,
+        onError: (c) => c.json({ error: 'Payload too large (max 10MB).' }, 413),
+      }),
+      authMiddleware,
+      quotaMiddleware
+    );
+  }
 
   app.post('/v1/analyze-image', async (c) => {
     const body = await c.req.json().catch(() => null);
@@ -194,6 +221,12 @@ export function createApp(deps: AppDependencies) {
       return c.json({ error: mapped.code }, mapped.status);
     }
   });
+
+  // Serve Next.js static export (`out/`) directly from the unified Cloud Run service
+  if (config.staticDir) {
+    const staticDir = config.staticDir;
+    app.get('*', (c) => serveStaticFrontend(c, staticDir));
+  }
 
   return app;
 }
