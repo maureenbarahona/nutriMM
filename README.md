@@ -1,305 +1,313 @@
 # NutriM&M (NutriSnap)
 
-> **Plataforma web de nutrición inteligente impulsada por Inteligencia Artificial**, diseñada para traducir fotografías y descripciones de alimentos en datos nutricionales geolocalizados basados en la **Tabla de Composición de Alimentos del INCAP** (Centroamérica y Panamá).
+> **Plataforma web y móvil-ready de nutrición inteligente**, impulsada por **Google Agent Development Kit (`@google/adk`)**, **Next.js 15**, **Cloud Run** y cálculos nutricionales determinísticos, diseñada con trazabilidad hacia tablas oficiales de composición de alimentos (**INCAP** para Centroamérica y Panamá / **USDA** como respaldo).
 
 [![Next.js](https://img.shields.io/badge/Next.js-15.5.9-000000?logo=nextdotjs)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19.2.1-61DAFB?logo=react&logoColor=000)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=fff)](https://www.typescriptlang.org/)
-[![Genkit](https://img.shields.io/badge/Firebase_Genkit-1.20.0-FFCA28?logo=firebase&logoColor=000)](https://firebase.google.com/docs/genkit)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-06B6D4?logo=tailwindcss&logoColor=fff)](https://tailwindcss.com/)
-[![Firebase App Hosting](https://img.shields.io/badge/Deploy-Firebase_App_Hosting-FFA000?logo=firebase&logoColor=fff)](https://firebase.google.com/docs/app-hosting)
+[![Google ADK](https://img.shields.io/badge/Google_ADK-2.7.0-4285F4?logo=google&logoColor=fff)](https://github.com/google/adk-js)
+[![Hono](https://img.shields.io/badge/API-Hono_+_Node_22-E36002?logo=hono&logoColor=fff)](https://hono.dev/)
+[![Cloud Run](https://img.shields.io/badge/Backend-Cloud_Run-4285F4?logo=googlecloud&logoColor=fff)](https://cloud.google.com/run)
 
 ---
 
 ## Tabla de contenidos
 
-1. [Visión del producto](#visión-del-producto)
-2. [Funcionalidades principales](#funcionalidades-principales)
-3. [Arquitectura del sistema](#arquitectura-del-sistema)
-4. [Stack tecnológico](#stack-tecnológico)
-5. [Estructura del proyecto](#estructura-del-proyecto)
-6. [Flujos de IA (Genkit)](#flujos-de-ia-genkit)
-7. [Sistema de diseño e internacionalización](#sistema-de-diseño-e-internacionalización)
-8. [Inicio rápido (Desarrollo local)](#inicio-rápido-desarrollo-local)
-9. [Scripts disponibles](#scripts-disponibles)
-10. [Despliegue en Firebase App Hosting](#despliegue-en-firebase-app-hosting)
-11. [Decisiones arquitectónicas y roadmap](#decisiones-arquitectónicas-y-roadmap)
-12. [Aviso nutricional y autoría](#aviso-nutricional-y-autoría)
+1. [Arquitectura actual](#arquitectura-actual)
+2. [Estructura del monorepo](#estructura-del-monorepo)
+3. [Backend (`/api` — Cloud Run + ADK)](#backend-api--cloud-run--adk)
+4. [Módulo compartido (`shared/`)](#módulo-compartido-shared)
+5. [Guía paso a paso: Cómo probarlo en local](#guía-paso-a-paso-cómo-probarlo-en-local)
+6. [Variables de entorno](#variables-de-entorno)
+7. [Scripts disponibles](#scripts-disponibles)
+8. [Despliegue en Google Cloud Run](#despliegue-en-google-cloud-run)
+9. [Estado de fases de refactorización](#estado-de-fases-de-refactorización)
+10. [Aviso nutricional y autoría](#aviso-nutricional-y-autoría)
 
 ---
 
-## Visión del producto
+## Arquitectura actual
 
-**NutriM&M** une la ingeniería Cloud e Inteligencia Artificial con la ciencia de la Nutrición Humana para hacer accesible el análisis nutricional de alimentos cotidianos. En lugar de depender exclusivamente de bases de datos genéricas, sus agentes de IA priorizan la **Tabla de Composición de Alimentos del INCAP** para Centroamérica y Panamá, combinando visión por computadora, estimación volumétrica de porciones y evaluación del **Índice Glucémico (IG)** bajo los estándares de [glycemic-index.net](https://glycemic-index.net).
-
----
-
-## Funcionalidades principales
-
-| Ruta | Módulo | Descripción | Acceso |
-| :--- | :--- | :--- | :--- |
-| `/` | **Inicio** | Presentación de la plataforma, visión de la creadora y accesos rápidos. | Público |
-| `/scan` | **Escáner Nutricional** | Análisis fotográfico de alimentos (valores por 100 g: macronutrientes, vitaminas, minerales y % de agua) con compresión automática de imagen en cliente y geolocalización opcional. | Público |
-| `/add` | **Entrada Manual con IA** | Búsqueda nutricional por nombre del alimento con **caché local instantánea** (`localStorage`) y **semáforo visual de Índice Glucémico (Bajo / Medio / Alto)**. | Público |
-| `/portions` | **Cuenta tus Calorías** | Estimación visual de masa (gramos), calorías totales del plato, **Modelo de Mano** (palma, puño, puñado, pulgar, punta — ref. *PMC8115205*), semáforo de IG y recálculo interactivo si el usuario corrige los ingredientes. | Token de acceso |
-| `/bmi` | **Estado Nutricional (IMC)** | Cálculo de IMC y requerimiento calórico diario personalizado por edad, género, nivel de actividad, embarazo y lactancia, con soporte de sistema **Métrico** e **Inglés/Imperial**. | Token de acceso |
-| `/history` | **Historial y Resumen Diario** | Registro cronológico local agrupado por día con tabla nutricional desplegable y cálculo de progreso diario frente a valores de referencia (`Calorías`, `Proteína`, `Carbohidratos`, `Grasa`, `Fibra`). | Público |
-| `/about`, `/contact`, `/privacy`, `/terms` | **Informativas y Legales** | Páginas institucionales y políticas del servicio. | Público |
-
----
-
-## Arquitectura del sistema
-
-La aplicación sigue una arquitectura **Full-Stack monolítica en Next.js App Router** con **Server Actions** como frontera segura entre el navegador y los flujos de IA de **Genkit**, desplegada sobre **Firebase App Hosting** (Cloud Run administrado).
+NutriM&M separa el **frontend** (Next.js 15 App Router, sin SDKs de IA ni secretos) del **backend independiente** (`/api`, Node 22 + Hono + `@google/adk`), compartiendo una única fuente de verdad de esquemas Zod y matemática nutricional determinística en `shared/`.
 
 ```mermaid
 flowchart LR
-    subgraph Client["Navegador (React 19 Client Components)"]
-        UI["Vistas App Router<br/>(/scan, /add, /portions, /bmi, /history)"]
-        IMG["Compresión Canvas<br/>(fileToDataUri <= 0.7 MB)"]
-        LS["Persistencia Local<br/>(food-log, analysis-cache, locale, auth)"]
-        GEO["Geolocalización opcional"]
-        UI --> IMG
+    subgraph Client["Frontend — Next.js 15 + React 19 (Puerto 9002)"]
+        UI["Páginas App Router<br/>(/, /scan, /add, /portions, /bmi, /history)"]
+        LS["Persistencia Local<br/>(nutrimm-food-log, nutrimm-food-analysis-cache, locale)"]
+        MATH_FE["Resumen Diario determinístico<br/>(shared/nutrition-math.ts)"]
         UI --> LS
-        UI --> GEO
+        UI --> MATH_FE
     end
 
-    subgraph Server["Next.js 15 Server (Firebase App Hosting / Cloud Run)"]
-        SA["Server Actions<br/>(src/app/actions.ts + Validación Zod)"]
-        GK["Genkit Runtime<br/>(src/ai/genkit.ts + Flows)"]
-        SA --> GK
+    subgraph API["Backend — /api en Cloud Run (Node 22 + Hono, Puerto 8080)"]
+        CORS["CORS (Web + https://localhost + capacitor://localhost)"]
+        AUTH["Firebase Auth ID Token<br/>+ App Check opcional (ENFORCE_APPCHECK)"]
+        QUOTA["Cuota diaria por uid<br/>(Firestore transaccional → 429)"]
+        IMG["sharp: reescalado servidor ≤ 1024 px JPEG"]
+        ADK["Google ADK (@google/adk 2.7)<br/>nutrimm_food_agent + tool lookup_food<br/>nutrimm_bmi_indications_agent"]
+        MATH_BE["Cálculos determinísticos<br/>(IMC OMS + Mifflin-St Jeor + escalado 100g)"]
+        CORS --> AUTH --> QUOTA --> IMG --> ADK
+        QUOTA --> MATH_BE --> ADK
     end
 
-    subgraph Cloud["Google Cloud & AI"]
-        SM["Cloud Secret Manager<br/>(GEMINI_API_KEY)"]
-        LLM["Google Gemini API<br/>(gemini-2.5-flash-lite)"]
-        SM -. "Inyección en RUNTIME" .-> Server
-        GK --> LLM
+    subgraph GCP["Google Cloud Platform"]
+        VAI["Vertex AI (Gemini 2.5 Flash-Lite)<br/>vía ADC (roles/aiplatform.user)"]
+        FS["Cloud Firestore<br/>(users/{uid}/quotas/{YYYY-MM-DD})"]
+        ADK --> VAI
+        QUOTA --> FS
     end
 
-    UI -- "FormData / RPC (hasta 10 MB)" --> SA
+    UI -- "JSON / HTTP" --> CORS
 ```
 
-### Principios de diseño aplicados
+### Decisiones técnicas clave
 
-- **Aislamiento de credenciales en servidor:** La clave `GEMINI_API_KEY` nunca se expone al bundle del cliente; solo existe en el runtime del servidor y se consume dentro de archivos marcados con `'use server'`.
-- **Optimización de ancho de banda y latencia:** Las fotografías mayores a `0.7 MB` se redimensionan y comprimen a JPEG en el navegador (`fileToDataUri`) antes de enviarse a las Server Actions (`bodySizeLimit: '10mb'`).
-- **Caché local client-side (`useAnalysisCache`):** Los resultados exitosos de `/scan`, `/add` y `/portions` se almacenan en `localStorage` para acelerar consultas repetidas y reducir consumo de tokens de IA.
-- **Normalización nutricional consistente:** Los registros guardados en el historial desde `/portions` (valores absolutos por plato) se normalizan a base `100 g` antes de persistirse, asegurando consistencia en la visualización y en el cálculo del resumen diario.
-- **SSR habilitado en todas las rutas:** Los proveedores globales (`LanguageProvider`, `TokenProvider`) permiten prerenderizado estático/SSR completo sin bloquear el árbol con pantallas en blanco.
-
----
-
-## Stack tecnológico
-
-| Capa | Tecnología | Versión | Propósito |
-| :--- | :--- | :--- | :--- |
-| **Framework Full-Stack** | Next.js (App Router) | `15.5.9` | Enrutamiento, SSR/SSG y Server Actions |
-| **Biblioteca UI** | React / React DOM | `19.2.1` | Componentes interactivos y hooks (`useActionState`, `useFormStatus`) |
-| **Lenguaje** | TypeScript | `^5` | Tipado estricto (`strict: true`) |
-| **Estilos y Componentes** | Tailwind CSS + Radix UI (shadcn/ui) | `3.4.1` | Diseño responsivo, accesible y tematizable con variables HSL |
-| **Orquestación IA** | Genkit + `@genkit-ai/google-genai` | `1.20.0` | Definición tipada de prompts y flujos estructurados con Zod |
-| **Formularios y Validación** | React Hook Form + Zod | `7.54.2` / `3.24.2` | Validación declarativa en cliente y en Server Actions |
-| **Fechas e Íconos** | `date-fns` + `lucide-react` | `3.6.0` / `0.475.0` | Agrupación temporal por zona horaria local e iconografía |
-| **Hosting y Runtime** | Firebase App Hosting | Cloud Run | Contenedor serverless gestionado con integración a Secret Manager |
+- **Google ADK oficial (`@google/adk`):** reemplaza por completo a Genkit (0 dependencias de Genkit en el repositorio). Los agentes usan `LlmAgent`, `FunctionTool` (`lookup_food`), `outputSchema` (Zod) e `InMemoryRunner.runEphemeral`.
+- **Vertex AI vía ADC en Cloud Run:** por defecto (`GOOGLE_GENAI_USE_VERTEXAI=true`), el backend autentica contra Vertex AI usando la Service Account de Cloud Run (`roles/aiplatform.user`), eliminando API keys estáticas en producción. Para desarrollo local sin GCP, soporta `GOOGLE_GENAI_USE_VERTEXAI=false` + `GEMINI_API_KEY`.
+- **Cero aritmética nutricional en el LLM:**
+  - Resumen diario (`calculateDailySummary`), clasificación OMS de IMC y requerimiento calórico diario (**Mifflin-St Jeor** + actividad + embarazo/lactancia) se ejecutan en código puro ([shared/nutrition-math.ts](shared/nutrition-math.ts)).
+  - Cuando `lookup_food` devuelve coincidencia en base de datos, los nutrientes salen directamente del registro (escalados por `gramos / 100`) con trazabilidad `source: "INCAP:<id>" | "USDA:<id>"`. Sin coincidencia se etiqueta explícitamente como `source: "AI_ESTIMATE"`.
+- **Reducción de tokens:** todas las imágenes recibidas por `/api` se validan y reescalan en servidor con `sharp` a máximo **1024 px** en JPEG compacto antes de enviarse al modelo.
 
 ---
 
-## Estructura del proyecto
+## Estructura del monorepo
 
 ```text
 nutriMM/
-├── apphosting.yaml                # Configuración de Cloud Run (CPU, RAM, instancias y secretos)
-├── firebase.json                  # Bloque apphosting (backendId: nutrisnap)
-├── .firebaserc                    # Proyecto de Firebase vinculado
-├── next.config.ts                 # Configuración de Next.js (imágenes, Server Actions, TS/ESLint estrictos)
-├── tailwind.config.ts             # Tokens de diseño, fuentes y animaciones
-├── postcss.config.mjs             # Pipeline PostCSS (Tailwind + Autoprefixer)
-├── .eslintrc.json                 # Reglas de linting (next/core-web-vitals + next/typescript)
-├── .env.example                   # Plantilla de variables de entorno
-├── docs/
-│   └── blueprint.md               # Especificación original del producto
-└── src/
-    ├── ai/
-    │   ├── genkit.ts              # Instancia global de Genkit y proveedor Google AI
-    │   ├── dev.ts                 # Punto de entrada para Genkit Dev UI
-    │   └── flows/                 # Flujos de IA tipados (esquemas Zod de entrada/salida)
-    ├── app/
-    │   ├── actions.ts             # Server Actions (frontera de validación y llamadas a Genkit)
-    │   ├── globals.css            # Variables CSS HSL (modo claro y oscuro)
-    │   ├── layout.tsx             # RootLayout, fuentes Google (PT Sans) y Providers
-    │   ├── page.tsx               # Landing page (/)
-    │   ├── scan/                  # Escaneo por foto (/scan)
-    │   ├── add/                   # Entrada manual (/add)
-    │   ├── portions/              # Estimación de porciones y calorías (/portions)
-    │   ├── bmi/                   # Calculadora IMC y calorías diarias (/bmi)
-    │   ├── history/               # Historial y resumen diario (/history)
-    │   └── about|contact|privacy|terms/
-    ├── components/
-    │   ├── ui/                    # Primitivos reutilizables shadcn/ui + Radix
-    │   ├── main-layout.tsx        # Cabecera desktop, navegación móvil y selector de idioma
-    │   ├── scan-form.tsx          # Formulario con useActionState y carga de imagen
-    │   ├── portion-estimator-form.tsx
-    │   ├── portion-result-card.tsx
-    │   ├── manual-entry-form.tsx
-    │   ├── nutrition-result-card.tsx
-    │   ├── nutrient-table.tsx     # Clasificación automática Macro vs. Micronutrientes
-    │   ├── bmi-calculator.tsx
-    │   ├── history-client-page.tsx
-    │   ├── history-list.tsx
-    │   └── daily-summary.tsx
-    ├── context/
-    │   ├── language-context.tsx   # Motor i18n (es/en) con fallback automático
-    │   └── token-context.tsx      # Estado de desbloqueo de módulos avanzados
-    ├── hooks/
-    │   ├── use-food-log.ts        # Persistencia CRUD del historial en localStorage
-    │   ├── use-analysis-cache.ts  # Caché local de perfiles nutricionales
-    │   ├── use-toast.ts           # Sistema global de notificaciones
-    │   └── use-mobile.tsx         # Detección de viewport móvil
-    ├── lib/
-    │   ├── types.ts               # Contratos de dominio (Nutrient, FoodAnalysis, PortionAnalysis, FoodLogItem)
-    │   ├── utils.ts               # cn(), parseNutritionString() y fileToDataUri()
-    │   ├── constants.ts           # Mapa de íconos nutricionales y avatares SVG
-    │   ├── placeholder-images.ts  # Cargador de imágenes de referencia
-    │   └── placeholder-images.json
-    └── messages/
-        ├── es.json                # Diccionario en español (idioma por defecto)
-        └── en.json                # Diccionario en inglés
+├── shared/                        # Fuente única de verdad (compartida por frontend y /api)
+│   ├── schemas.ts                 # Esquemas Zod y tipos de dominio / requests / responses
+│   └── nutrition-math.ts          # IMC OMS, Mifflin-St Jeor, resumen diario y escalado 100 g
+├── api/                           # Servicio HTTP independiente para Cloud Run (Node 22 + Hono)
+│   ├── Dockerfile                 # Multi-stage node:22-slim (contexto: raíz del repo)
+│   ├── .env.example               # Variables de entorno del backend
+│   ├── README.md                  # Comandos de despliegue en Cloud Run
+│   ├── package.json
+│   ├── tsconfig.json
+│   ├── eslint.config.mjs
+│   ├── src/
+│   │   ├── index.ts               # Arranque HTTP (0.0.0.0:$PORT)
+│   │   ├── app.ts                 # Rutas /health y /v1/* + CORS + límite 10 MB
+│   │   ├── config.ts              # Carga tipada de variables de entorno
+│   │   ├── firebase.ts            # Inicialización singleton de firebase-admin (ADC)
+│   │   ├── middleware/
+│   │   │   ├── auth.ts            # Verificación Firebase Auth ID Token + App Check opcional
+│   │   │   └── quota.ts           # Cuota diaria transaccional en Firestore (429)
+│   │   ├── agents/
+│   │   │   ├── config.ts          # Modelo ADK, prompts concisos y schemas de salida
+│   │   │   ├── food-lookup.ts     # Contrato FoodLookupFn (se conecta a SQLite FTS5 en Fase 3)
+│   │   │   └── nutrition-service.ts # Agentes ADK + ensamblado determinístico de nutrientes
+│   │   └── utils/
+│   │       └── image.ts           # Validación y reescalado de imágenes ≤ 1024 px (sharp)
+│   └── tests/
+│       ├── app.test.ts            # Pruebas HTTP: 401 auth/App Check, 429 cuota, CORS, 400/200
+│       └── phase2.test.ts         # Pruebas: Mifflin-St Jeor, resumen diario, sharp, ADK/source
+├── src/                           # Frontend Next.js 15 App Router + React 19 + Tailwind 3.4
+│   ├── app/                       # Rutas, layout, globals.css y puente temporal actions.ts
+│   ├── components/                # UI limpia (shadcn/ui mínimo + componentes de dominio)
+│   ├── context/                   # LanguageProvider (es/en) y TokenProvider
+│   ├── hooks/                     # use-food-log, use-analysis-cache, use-toast
+│   ├── lib/                       # types (reexporta shared/schemas), utils, constants
+│   └── messages/                  # es.json y en.json
+├── package.json                   # Dependencias del frontend (0 vulnerabilidades, sin Genkit)
+├── next.config.ts                 # TypeScript y ESLint estrictos en build
+├── apphosting.yaml                # Configuración Firebase App Hosting (frontend web)
+└── firebase.json                  # Configuración Firebase
 ```
 
 ---
 
-## Flujos de IA (Genkit)
+## Backend (`/api` — Cloud Run + ADK)
 
-Todos los flujos están definidos en `src/ai/flows/` usando `ai.definePrompt` / `ai.defineFlow` sobre la instancia configurada en `src/ai/genkit.ts` (`googleai/gemini-2.5-flash-lite`):
-
-| Archivo | Función exportada | Entrada principal | Salida estructurada |
-| :--- | :--- | :--- | :--- |
-| `analyze-food-image-and-display-nutrition.ts` | `analyzeFoodImageAndDisplayNutrition` | `photoDataUri`, `latitude?`, `longitude?`, `locale?` | `foodItem`, `nutritionalInformation` (100 g), `dataSource` |
-| `analyze-food-text-and-display-nutrition.ts` | `analyzeFoodTextAndDisplayNutrition` | `foodName`, `latitude?`, `longitude?`, `locale?` | `foodItem`, `nutrients[]` (100 g), `glycemicIndex`, `dataSource` |
-| `estimate-portions-from-image.ts` | `estimatePortionsFromImage` | `photoDataUri`, `overrideFoodItem?`, coordenadas, `locale?` | `foodItem`, `estimatedWeightGrams`, `totalCalories`, `nutrients[]`, `handPortions[]`, `glycemicIndex`, `reasoning`, `dataSource` |
-| `calculate-bmi-indications.ts` | `calculateBMIIndications` | `bmi`, `age`, `gender`, `weight`, `height`, `activityLevel`, `isPregnant?`, `isBreastfeeding?`, `locale?` | `status`, `medicalIndications`, `estimatedDailyCalories` |
-| `summarize-daily-nutrient-intake.ts` | `summarizeDailyNutrientIntake` | `foodItems[]`, `recommendedDailyValues` | `summary[]` (`dailyIntake`, `recommendedValue`, `percentageOfDailyValue`) |
-| `suggest-alternative-foods.ts` | `suggestAlternativeFoods` | `foodItem`, `nutritionalProfile` | `alternatives[]`, `reasoning` *(registrado en Genkit Dev UI)* |
+| Método | Endpoint | Auth | Cuota | Descripción |
+| :--- | :--- | :---: | :---: | :--- |
+| `GET` | `/health` | No | No | Verifica estado del servicio, modo Vertex AI y estado de App Check |
+| `POST` | `/v1/analyze-image` | Bearer ID Token | Sí | Identificación por foto (reescalada ≤ 1024 px) + nutrientes por 100 g + `source` |
+| `POST` | `/v1/analyze-text` | Bearer ID Token | Sí | Búsqueda nutricional por nombre + IG + `source` |
+| `POST` | `/v1/estimate-portions` | Bearer ID Token | Sí | Estimación de gramos, calorías, Modelo de Mano, IG y `source` |
+| `POST` | `/v1/bmi` | Bearer ID Token | Sí | IMC + Mifflin-St Jeor en código + indicaciones textuales vía ADK |
 
 ---
 
-## Sistema de diseño e internacionalización
+## Módulo compartido (`shared/`)
 
-- **Identidad visual (`src/app/globals.css` y `tailwind.config.ts`):**
-  - **Primario:** Verde suave (`hsl(128 32% 60%)` / `#A7D1AB` en guía base) asociado a salud y naturaleza.
-  - **Fondo:** Verde muy claro (`hsl(130 50% 97%)`).
-  - **Acento:** Amarillo-naranja (`hsl(33 83% 70%)`) para llamadas a la acción y énfasis.
-  - **Tipografía:** `PT Sans` para encabezados y cuerpo de texto.
-- **Internacionalización (`src/context/language-context.tsx`):**
-  - Idioma predeterminado: **Español (`es`)** con cambio en tiempo real a **Inglés (`en`)** desde `LanguageSwitcher` (disponible en escritorio y móvil), persistido en `localStorage` bajo la clave `locale`.
+- **`shared/schemas.ts`:** todos los contratos de petición y respuesta en Zod (`AnalyzeImageRequestSchema`, `AnalyzeTextRequestSchema`, `EstimatePortionsRequestSchema`, `BMIRequestSchema`, `FoodAnalysisSchema`, `PortionAnalysisSchema`, `BMIResultSchema`, `FoodLogItemSchema`).
+- **`shared/nutrition-math.ts`:** funciones puras reutilizables en backend, frontend y pruebas unitarias (`calculateBMIMetrics`, `calculateDailySummary`, `scaleNutrients`, `normalizeNutrientKey`).
 
 ---
 
-## Inicio rápido (Desarrollo local)
+## Guía paso a paso: Cómo probarlo en local
 
 ### Prerrequisitos
 
-- **Node.js `20 LTS` o `22 LTS`** (recomendado para paridad con Firebase App Hosting) y **npm**.
-- Una clave de API de **Google AI Studio (Gemini)** (`GEMINI_API_KEY`).
+- **Node.js `22 LTS`** (recomendado; compatible con `>= 20`) y **npm**.
+- Para pruebas automatizadas (`npm --prefix api test`): **no necesitas credenciales GCP ni API keys** (usan mocks en memoria).
+- Para llamadas reales a Gemini desde `/api` en local: elige una de estas dos opciones:
+  - **Opción A (Vertex AI vía ADC — igual que producción):** `gcloud auth application-default login` + `GOOGLE_GENAI_USE_VERTEXAI=true` + `GOOGLE_CLOUD_PROJECT=<tu-proyecto>`.
+  - **Opción B (solo dev local con API key):** `GOOGLE_GENAI_USE_VERTEXAI=false` + `GEMINI_API_KEY=<tu-clave-de-ai-studio>`.
 
-### Instalación y ejecución
+### Paso 1 — Instalar dependencias (frontend y backend)
 
 ```bash
-# 1. Instalar dependencias
+# Desde la raíz del repositorio
 npm install
+npm --prefix api install
+```
 
-# 2. Configurar variables de entorno locales
-cp .env.example .env.local
-# Edita .env.local y asigna tu clave real:
-# GEMINI_API_KEY=tu_clave_de_google_ai_studio
+### Paso 2 — Ejecutar la suite de verificación completa (sin credenciales)
 
-# 3. Iniciar servidor de desarrollo (puerto 9002)
+```bash
+# 1. Backend (/api): tipos, linter, 11 pruebas automatizadas y compilación
+npm --prefix api run typecheck
+npm --prefix api run lint
+npm --prefix api test
+npm --prefix api run build
+
+# 2. Frontend (raíz): tipos, linter y build de producción
+npm run typecheck
+npm run lint
+npm run build
+```
+
+Las 11 pruebas de `/api` validan sin depender de la nube:
+- `GET /health` sin autenticación (`200`).
+- Rechazo `401` sin header `Authorization` o con token inválido.
+- Verificación `401` de `X-Firebase-AppCheck` cuando `ENFORCE_APPCHECK=true`.
+- Cuota diaria por `uid` devolviendo `429` y headers `X-Quota-Limit` / `X-Quota-Remaining`.
+- CORS habilitado para `https://localhost` y `capacitor://localhost`, bloqueando orígenes desconocidos.
+- Validación Zod (`400`) y respuestas estructuradas (`200`) en los 4 endpoints `/v1/*`.
+- Cálculo determinístico de IMC + **Mifflin-St Jeor** (incluyendo embarazo `+300 kcal` y lactancia `+500 kcal`).
+- Resumen diario con mapeo ES/EN y exclusión de ácidos grasos saturados del total de grasas.
+- Reescalado de imágenes con `sharp` a máximo `1024 px` JPEG.
+- Ensamblado con trazabilidad `INCAP:<id>` (priorizando BD sobre memoria del LLM) y respaldo `AI_ESTIMATE`.
+
+### Paso 3 — Configurar variables de entorno locales de `/api`
+
+```bash
+cp api/.env.example api/.env
+```
+
+Edita `api/.env`:
+- Si usas **Vertex AI (ADC):**
+  ```env
+  PORT=8080
+  ALLOWED_ORIGINS=http://localhost:9002,https://localhost,capacitor://localhost
+  FIREBASE_PROJECT_ID=studio-7391090817-b9413
+  DAILY_QUOTA_LIMIT=20
+  ENFORCE_APPCHECK=false
+  GOOGLE_GENAI_USE_VERTEXAI=true
+  GOOGLE_CLOUD_PROJECT=studio-7391090817-b9413
+  GOOGLE_CLOUD_LOCATION=us-central1
+  MODEL_NAME=gemini-2.5-flash-lite
+  ```
+- Si usas **Gemini API Key solo para dev local:**
+  ```env
+  GOOGLE_GENAI_USE_VERTEXAI=false
+  GEMINI_API_KEY=tu_clave_real
+  ```
+
+### Paso 4 — Levantar ambos servicios en dos terminales
+
+**Terminal 1 — Backend (`/api` en `http://localhost:8080`):**
+```bash
+npm --prefix api run dev
+```
+
+Verifica que respondió:
+```bash
+curl http://localhost:8080/health
+# {"status":"ok","vertexAi":true,"appCheckEnforced":false}
+
+# Confirmar que /v1/* rechaza peticiones sin token Firebase Auth:
+curl -i -X POST http://localhost:8080/v1/analyze-text \
+  -H "Content-Type: application/json" \
+  -d '{"foodName":"Manzana"}'
+# HTTP/1.1 401 Unauthorized
+```
+
+**Terminal 2 — Frontend (Next.js en `http://localhost:9002`):**
+```bash
 npm run dev
 ```
 
 Abre `http://localhost:9002` en tu navegador.
 
-### Probar los flujos de IA en Genkit Developer UI (opcional)
+> **Nota sobre la conexión Frontend → `/api`:** El middleware de `/api` exige un ID Token válido de Firebase Auth en `Authorization: Bearer <token>`. El cliente HTTP del frontend con **Firebase Auth anónima** (`src/lib/api.ts`) se conecta en la **Fase 4** de la refactorización; hasta entonces, para probar `/v1/*` contra `/api` en local usa `curl` con un Firebase ID Token real o la suite `npm --prefix api test`. El módulo `/history` (resumen diario) ya funciona 100 % en local sin depender del LLM.
+> **Nota sobre `npm run build`:** detén `npm run dev` antes de ejecutar `npm run build` para evitar escritura simultánea sobre `.next/`.
 
-```bash
-npm run genkit:watch
-```
+---
 
-Esto inicia el panel interactivo de Genkit para inspeccionar prompts, esquemas Zod y trazas de ejecución de cada flujo.
+## Variables de entorno
+
+### Backend (`api/.env` — plantilla en [`api/.env.example`](api/.env.example))
+
+| Variable | Por defecto | Descripción |
+| :--- | :--- | :--- |
+| `PORT` | `8080` | Puerto HTTP (inyectado automáticamente por Cloud Run) |
+| `ALLOWED_ORIGINS` | `http://localhost:9002,http://localhost:3000,https://localhost,capacitor://localhost` | Lista CORS separada por comas |
+| `FIREBASE_PROJECT_ID` | — | ID del proyecto Firebase para `firebase-admin` (Auth, App Check, Firestore) |
+| `DAILY_QUOTA_LIMIT` | `20` | Límite diario de análisis por `uid` |
+| `ENFORCE_APPCHECK` | `false` | Activa validación obligatoria de `X-Firebase-AppCheck` |
+| `GOOGLE_GENAI_USE_VERTEXAI` | `true` | `true` usa Vertex AI vía ADC; `false` usa `GEMINI_API_KEY` |
+| `GOOGLE_CLOUD_PROJECT` | — | ID de proyecto GCP para Vertex AI |
+| `GOOGLE_CLOUD_LOCATION` | `us-central1` | Región de Vertex AI |
+| `MODEL_NAME` | `gemini-2.5-flash-lite` | Modelo Gemini configurado para los agentes ADK |
+| `GEMINI_API_KEY` | *(vacío)* | Solo requerido en dev local si `GOOGLE_GENAI_USE_VERTEXAI=false` |
+
+### Frontend (`.env.local`)
+
+| Variable | Descripción |
+| :--- | :--- |
+| `NEXT_PUBLIC_API_BASE` | URL base del backend en Cloud Run (por defecto `http://localhost:8080`) |
 
 ---
 
 ## Scripts disponibles
 
+### Frontend (raíz)
+
 | Comando | Acción |
 | :--- | :--- |
-| `npm run dev` | Inicia Next.js en modo desarrollo en `http://localhost:9002`. |
-| `npm run build` | Genera el build optimizado de producción con validación estricta de TypeScript y ESLint. |
-| `npm run start` | Sirve el build de producción localmente. |
-| `npm run typecheck` | Ejecuta verificación de tipos sin emitir archivos (`tsc --noEmit`). |
-| `npm run lint` | Ejecuta el linter de Next.js + TypeScript (`next lint`). |
-| `npm run genkit:dev` | Lanza Genkit Developer UI cargando `src/ai/dev.ts`. |
-| `npm run genkit:watch` | Lanza Genkit Developer UI con recarga automática ante cambios. |
+| `npm run dev` | Inicia Next.js en `http://localhost:9002` |
+| `npm run typecheck` | Verificación estricta de TypeScript (`tsc --noEmit`) |
+| `npm run lint` | Linter Next.js + TypeScript (`next lint`) |
+| `npm run build` | Compilación de producción con TS y ESLint estrictos |
+| `npm run start` | Sirve el build de producción |
+
+### Backend (`/api`)
+
+| Comando | Acción |
+| :--- | :--- |
+| `npm --prefix api run dev` | Servidor Hono con recarga automática (`tsx watch`) en `:8080` |
+| `npm --prefix api test` | Suite de pruebas automatizadas (`node:test` + `tsx`) |
+| `npm --prefix api run typecheck` | Verificación estricta de TypeScript (`tsc --noEmit`) |
+| `npm --prefix api run lint` | ESLint 9 flat config sobre `src` y `tests` |
+| `npm --prefix api run build` | Compila a `api/dist/api/src/index.js` |
+| `npm --prefix api start` | Ejecuta el bundle compilado en Node 22 |
 
 ---
 
-## Despliegue en Firebase App Hosting
+## Despliegue en Google Cloud Run
 
-El proyecto está configurado para desplegarse en **Firebase App Hosting** (`firebase.json` → `backendId: "nutrisnap"`).
+Consulta los comandos exactos y permisos IAM (`roles/aiplatform.user`, `roles/datastore.user`) en [`api/README.md`](api/README.md) y la configuración del contenedor en [`api/Dockerfile`](api/Dockerfile).
 
-> **Requisito:** El proyecto de Firebase debe estar en el plan **Blaze (pago por uso)** para habilitar App Hosting y Cloud Secret Manager.
-
-### 1. Configurar el secreto `GEMINI_API_KEY` (una sola vez)
-
-```bash
-# Crear o actualizar el secreto en Cloud Secret Manager
-npx -y firebase-tools@latest apphosting:secrets:set GEMINI_API_KEY
-
-# Conceder permiso de lectura al backend de App Hosting
-npx -y firebase-tools@latest apphosting:secrets:grantaccess GEMINI_API_KEY --backend nutrisnap
-```
-
-### 2. Verificar `apphosting.yaml`
-
-El archivo `apphosting.yaml` en la raíz controla los recursos de Cloud Run y enlaza el secreto en tiempo de ejecución:
-
-```yaml
-runConfig:
-  cpu: 1
-  memoryMiB: 1024
-  minInstances: 0
-  maxInstances: 4
-  concurrency: 80
-
-env:
-  - variable: GEMINI_API_KEY
-    secret: GEMINI_API_KEY
-    availability:
-      - RUNTIME
-```
-
-### 3. Desplegar
-
-```bash
-npx -y firebase-tools@latest deploy
-```
-
-> **Importante:** Despliega siempre con `firebase deploy` usando el bloque `apphosting` de `firebase.json` (no usar Firebase Hosting clásico, ya que la app requiere SSR y Server Actions).
+> Construir siempre desde la **raíz del repositorio** (`docker build -f api/Dockerfile -t nutrimm-api .`) para incluir `shared/`.
 
 ---
 
-## Decisiones arquitectónicas y roadmap
+## Estado de fases de refactorización
 
-- **Persistencia local actual:** El historial (`nutrimm-food-log`) y la caché (`nutrimm-food-analysis-cache`) viven en `localStorage`, garantizando privacidad local sin costo de base de datos. Como evolución recomendada para sincronización multidispositivo, se puede integrar **Firebase Authentication + Cloud Firestore** (el SDK `firebase` ya está instalado).
-- **Control de acceso a módulos avanzados:** `TokenProvider` (`src/context/token-context.tsx`) actúa actualmente como un *feature flag* en el cliente para mostrar `/portions` y `/bmi` en la navegación. Si se requiere protección real de acceso o cuotas por usuario, debe migrarse a autenticación en servidor (Firebase Auth + verificación de sesión en Server Actions).
-- **Modelo de IA:** El modelo por defecto (`googleai/gemini-2.5-flash-lite`) se centraliza en un único punto (`src/ai/genkit.ts`), permitiendo cambiar a alias como `googleAI.model('gemini-flash-latest')` sin modificar los flujos.
-- **Seguridad operativa:** Nunca confirmes archivos `.env*` ni credenciales en Git (ya protegidos en `.gitignore`).
+- [x] **Fase 0 — Auditoría:** línea base `7,978` LOC (`cloc`), inventario de flujos y confirmación de ausencia de CSV INCAP.
+- [x] **Fase 1 — Backend en Cloud Run (`/api`):** Hono + Node 22, Firebase Auth, App Check opcional, cuotas en Firestore, CORS Capacitor, esquemas Zod compartidos (`shared/schemas.ts`), limpieza de código muerto (`6,633` LOC).
+- [x] **Fase 2 — Google ADK (`@google/adk`):** reemplazo total de Genkit por `@google/adk@2.7.0`, herramienta `lookup_food`, `source` trazable, cálculos determinísticos (`shared/nutrition-math.ts`), reescalado servidor ≤ 1024 px (`sharp`), 11 pruebas en verde (`6,618` LOC).
+- [ ] **Fase 3 — Base de datos SQLite FTS5 + Reglas Firestore:** ingesta INCAP/USDA en build time (`scripts/build-food-db.ts`), mapa `countryCode → tabla`, caché compartida en Firestore con TTL y `firestore.rules`.
+- [ ] **Fase 4 — Frontend listo para Capacitor (Android):** cliente HTTP `src/lib/api.ts` con Firebase Auth anónima, `storage.ts` + LRU, `output: 'export'`, `@capacitor/camera` y `@capacitor/app`.
 
 ---
 
 ## Aviso nutricional y autoría
 
-> **Descargo de responsabilidad:** Las estimaciones nutricionales, de peso/porciones, Índice Glucémico e IMC generadas por Inteligencia Artificial tienen fines informativos y educativos. No sustituyen la evaluación ni las indicaciones de un profesional de la salud o nutricionista clínico.
+> **Descargo de responsabilidad:** Las estimaciones nutricionales, de porciones, Índice Glucémico e IMC tienen fines informativos y educativos. No sustituyen la evaluación de un profesional de la salud o nutricionista clínico.
 
-Creado por **[Maureen Barahona](https://maureenbarahona.foo)** — *Fusionando tecnología Cloud, Inteligencia Artificial y Nutrición Humana.*
+Creado por **[Maureen Barahona](https://maureenbarahona.foo)** — *Tecnología Cloud, Inteligencia Artificial y Nutrición Humana.*
