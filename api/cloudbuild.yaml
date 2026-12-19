@@ -1,0 +1,24 @@
+# Build NutriM&M API container from repository root (bundles shared/ + SQLite FTS5 foods.db)
+# Usage (from repository root):
+#   gcloud builds submit --config api/cloudbuild.yaml --project studio-7391090817-b9413 .
+
+substitutions:
+  _REGION: us-central1
+  _REPO: nutrimm
+  _IMAGE: nutrimm-api
+
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -f
+      - api/Dockerfile
+      - -t
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE}:latest
+      - .
+
+images:
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE}:latest
+
+options:
+  logging: CLOUD_LOGGING_ONLY

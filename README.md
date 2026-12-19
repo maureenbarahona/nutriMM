@@ -1,13 +1,13 @@
 # NutriM&M (NutriSnap)
 
-> **Plataforma web y móvil-ready de nutrición inteligente**, impulsada por **Google Agent Development Kit (`@google/adk`)**, **Next.js 15**, **Cloud Run** y cálculos nutricionales determinísticos, diseñada con trazabilidad hacia tablas oficiales de composición de alimentos (**INCAP** para Centroamérica y Panamá / **USDA** como respaldo).
+> **Plataforma web y móvil-ready de nutrición inteligente**, impulsada por **Google Agent Development Kit (`@google/adk`)**, **Next.js 16**, **Cloud Run**, **SQLite FTS5** y cálculos nutricionales determinísticos, diseñada con trazabilidad hacia tablas oficiales de composición de alimentos (**INCAP** para Centroamérica y Panamá / **USDA** como respaldo).
 
-[![Next.js](https://img.shields.io/badge/Next.js-15.5.9-000000?logo=nextdotjs)](https://nextjs.org/)
-[![React](https://img.shields.io/badge/React-19.2.1-61DAFB?logo=react&logoColor=000)](https://react.dev/)
+[![Next.js](https://img.shields.io/badge/Next.js-16.5-000000?logo=nextdotjs)](https://nextjs.org/)
+[![React](https://img.shields.io/badge/React-19.2-61DAFB?logo=react&logoColor=000)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=fff)](https://www.typescriptlang.org/)
 [![Google ADK](https://img.shields.io/badge/Google_ADK-2.7.0-4285F4?logo=google&logoColor=fff)](https://github.com/google/adk-js)
 [![Hono](https://img.shields.io/badge/API-Hono_+_Node_22-E36002?logo=hono&logoColor=fff)](https://hono.dev/)
-[![Cloud Run](https://img.shields.io/badge/Backend-Cloud_Run-4285F4?logo=googlecloud&logoColor=fff)](https://cloud.google.com/run)
+[![Cloud Run](https://img.shields.io/badge/Backend-Cloud_Run_us--central1-4285F4?logo=googlecloud&logoColor=fff)](https://cloud.google.com/run)
 
 ---
 
@@ -28,38 +28,46 @@
 
 ## Arquitectura actual
 
-NutriM&M separa el **frontend** (Next.js 15 App Router, sin SDKs de IA ni secretos) del **backend independiente** (`/api`, Node 22 + Hono + `@google/adk`), compartiendo una única fuente de verdad de esquemas Zod y matemática nutricional determinística en `shared/`.
+NutriM&M separa el **frontend** (Next.js 16 App Router en Firebase App Hosting + export estático para Capacitor Android, sin SDKs de IA ni secretos) del **backend independiente** (`/api`, Node 22 + Hono + `@google/adk` en Cloud Run `us-central1`), compartiendo esquemas Zod y matemática nutricional determinística en `shared/`.
 
 ```mermaid
-flowchart LR
-    subgraph Client["Frontend — Next.js 15 + React 19 (Puerto 9002)"]
-        UI["Páginas App Router<br/>(/, /scan, /add, /portions, /bmi, /history)"]
-        LS["Persistencia Local<br/>(nutrimm-food-log, nutrimm-food-analysis-cache, locale)"]
-        MATH_FE["Resumen Diario determinístico<br/>(shared/nutrition-math.ts)"]
-        UI --> LS
-        UI --> MATH_FE
+flowchart TB
+    subgraph Clients["Clientes (Web + Capacitor Android)"]
+        WEB["Frontend Next.js 16 (Firebase App Hosting: nutrisnap)"]
+        APK["App Android (Capacitor · capacitor://localhost)"]
+        LS["Storage local (nutrimm-food-log, caché LRU, locale)"]
+        WEB --> LS
+        APK --> LS
     end
 
-    subgraph API["Backend — /api en Cloud Run (Node 22 + Hono, Puerto 8080)"]
-        CORS["CORS (Web + https://localhost + capacitor://localhost)"]
-        AUTH["Firebase Auth ID Token<br/>+ App Check opcional (ENFORCE_APPCHECK)"]
-        QUOTA["Cuota diaria por uid<br/>(Firestore transaccional → 429)"]
-        IMG["sharp: reescalado servidor ≤ 1024 px JPEG"]
-        ADK["Google ADK (@google/adk 2.7)<br/>nutrimm_food_agent + tool lookup_food<br/>nutrimm_bmi_indications_agent"]
-        MATH_BE["Cálculos determinísticos<br/>(IMC OMS + Mifflin-St Jeor + escalado 100g)"]
-        CORS --> AUTH --> QUOTA --> IMG --> ADK
-        QUOTA --> MATH_BE --> ADK
+    subgraph API["Backend Cloud Run: nutrimm-api (us-central1, Tier 1)"]
+        LOG["Logs JSON estructurados (Cloud Logging)"]
+        CORS["CORS (App Hosting + Capacitor)"]
+        AUTH["Firebase Auth ID Token + App Check opcional"]
+        QUOTA["Cuota diaria por uid (Firestore -> 429)"]
+        IMG["sharp: reescalado <= 1024 px JPEG"]
+        ADK["Google ADK (@google/adk) + tool lookup_food"]
+        SQLITE["SQLite FTS5 embebida (INCAP / USDA, $0/mes)"]
+        MATH["shared/nutrition-math.ts (IMC + Mifflin-St Jeor)"]
+        LOG --> CORS --> AUTH --> QUOTA --> IMG --> ADK
+        ADK --> SQLITE
+        QUOTA --> MATH
     end
 
-    subgraph GCP["Google Cloud Platform"]
-        VAI["Vertex AI (Gemini 2.5 Flash-Lite)<br/>vía ADC (roles/aiplatform.user)"]
-        FS["Cloud Firestore<br/>(users/{uid}/quotas/{YYYY-MM-DD})"]
+    subgraph GCP["Google Cloud Platform — studio-7391090817-b9413 (us-central1)"]
+        VAI["Vertex AI (gemini-2.5-flash-lite vía ADC)"]
+        FS["Cloud Firestore (quotas + textCache TTL 30d)"]
+        MON["Cloud Monitoring (Uptime + 5xx + p95 + 429 + Budget)"]
         ADK --> VAI
         QUOTA --> FS
+        LOG --> MON
     end
 
-    UI -- "JSON / HTTP" --> CORS
+    WEB -- "HTTPS JSON + Bearer Token" --> LOG
+    APK -- "HTTPS JSON + Bearer Token" --> LOG
 ```
+
+> **Guía completa SRE, región óptima para Honduras, costos y alertas:** consulta [`docs/gcp-sre-architecture.md`](docs/gcp-sre-architecture.md).
 
 ### Decisiones técnicas clave
 
@@ -316,17 +324,14 @@ npx cap open android
 
 ---
 
-## Despliegue en Google Cloud Run y Firestore Rules
+## Despliegue en Google Cloud (SRE Cost-Optimal)
 
-Consulta los comandos exactos y permisos IAM (`roles/aiplatform.user`, `roles/datastore.user`) en [`api/README.md`](api/README.md) y la configuración del contenedor en [`api/Dockerfile`](api/Dockerfile).
+Toda la arquitectura de producción, selección de región para Honduras (**`us-central1`**), estimación de costos (**\$0–\$3 USD/mes** en fase inicial), permisos IAM de mínimo privilegio (`nutrimm-api-sa`), limpieza automática de Artifact Registry, logs estructurados, Uptime Checks y alertas están documentados paso a paso en **[`docs/gcp-sre-architecture.md`](docs/gcp-sre-architecture.md)**.
 
-```bash
-# Validar y desplegar reglas de Firestore (requiere sesión Firebase CLI)
-npx -y firebase-tools@latest deploy --only firestore:rules --dry-run
-npx -y firebase-tools@latest deploy --only firestore:rules
-```
-
-> Construir siempre el contenedor desde la **raíz del repositorio** (`docker build -f api/Dockerfile -t nutrimm-api .`) para incluir `shared/`, `api/scripts/` y `api/data/`.
+Archivos clave de despliegue:
+- [`api/cloudbuild.yaml`](api/cloudbuild.yaml) y [`api/Dockerfile`](api/Dockerfile): construyen el backend con `shared/` y `foods.db` (SQLite FTS5) embebida.
+- [`apphosting.yaml`](apphosting.yaml) y [`firebase.json`](firebase.json): configuración de Firebase App Hosting (`nutrisnap`, `minInstances: 0`, `maxInstances: 2`, `512 MiB`, sin secretos `GEMINI_API_KEY`).
+- [`firestore.rules`](firestore.rules): reglas de seguridad desplegadas junto a App Hosting mediante `npx -y firebase-tools@latest deploy --only apphosting,firestore:rules --project studio-7391090817-b9413 --non-interactive`.
 
 ---
 

@@ -10,6 +10,7 @@ import {
 import type { ApiConfig } from './config.js';
 import { createAuthMiddleware, type AuthUser, type AuthVerifier } from './middleware/auth.js';
 import { createQuotaMiddleware, type QuotaCheckResult, type QuotaStore } from './middleware/quota.js';
+import { createRequestLoggerMiddleware, writeStructuredLog } from './middleware/logger.js';
 import { createAdkNutritionService, type NutritionService } from './agents/nutrition-service.js';
 import type { FoodLookupFn } from './agents/food-lookup.js';
 import {
@@ -48,6 +49,14 @@ export function createApp(deps: AppDependencies) {
     createAdkNutritionService({ config, lookupFood: deps.lookupFood });
 
   const app = new Hono<{ Variables: { user: AuthUser; quota: QuotaCheckResult } }>();
+
+  app.use(
+    '*',
+    createRequestLoggerMiddleware({
+      gcpProject: config.gcpProject,
+      silent: process.env.NODE_ENV === 'test',
+    })
+  );
 
   app.use(
     '*',
@@ -97,8 +106,14 @@ export function createApp(deps: AppDependencies) {
       const data = await service.analyzeImage(parsed.data);
       return c.json({ data });
     } catch (error) {
-      console.error('POST /v1/analyze-image error:', error);
       const mapped = mapErrorStatus(error);
+      writeStructuredLog({
+        severity: 'ERROR',
+        message: 'POST /v1/analyze-image failed',
+        route: '/v1/analyze-image',
+        errorCode: mapped.code,
+        errorMessage: error instanceof Error ? error.message : String(error),
+      });
       return c.json({ error: mapped.code }, mapped.status);
     }
   });
@@ -124,8 +139,14 @@ export function createApp(deps: AppDependencies) {
       await cache.set(cacheKey, data);
       return c.json({ data });
     } catch (error) {
-      console.error('POST /v1/analyze-text error:', error);
       const mapped = mapErrorStatus(error);
+      writeStructuredLog({
+        severity: 'ERROR',
+        message: 'POST /v1/analyze-text failed',
+        route: '/v1/analyze-text',
+        errorCode: mapped.code,
+        errorMessage: error instanceof Error ? error.message : String(error),
+      });
       return c.json({ error: mapped.code }, mapped.status);
     }
   });
@@ -140,8 +161,14 @@ export function createApp(deps: AppDependencies) {
       const data = await service.estimatePortions(parsed.data);
       return c.json({ data });
     } catch (error) {
-      console.error('POST /v1/estimate-portions error:', error);
       const mapped = mapErrorStatus(error);
+      writeStructuredLog({
+        severity: 'ERROR',
+        message: 'POST /v1/estimate-portions failed',
+        route: '/v1/estimate-portions',
+        errorCode: mapped.code,
+        errorMessage: error instanceof Error ? error.message : String(error),
+      });
       return c.json({ error: mapped.code }, mapped.status);
     }
   });
@@ -156,8 +183,14 @@ export function createApp(deps: AppDependencies) {
       const data = await service.calculateBMI(parsed.data);
       return c.json({ data });
     } catch (error) {
-      console.error('POST /v1/bmi error:', error);
       const mapped = mapErrorStatus(error);
+      writeStructuredLog({
+        severity: 'ERROR',
+        message: 'POST /v1/bmi failed',
+        route: '/v1/bmi',
+        errorCode: mapped.code,
+        errorMessage: error instanceof Error ? error.message : String(error),
+      });
       return c.json({ error: mapped.code }, mapped.status);
     }
   });

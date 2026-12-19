@@ -4,6 +4,7 @@ import { serve } from '@hono/node-server';
 import { loadConfig } from './config.js';
 import { createApp } from './app.js';
 import { createSqliteFoodLookup } from './db/food-db.js';
+import { writeStructuredLog } from './middleware/logger.js';
 
 const config = loadConfig();
 
@@ -13,9 +14,17 @@ if (fs.existsSync(config.foodDbPath)) {
   lookupFood = db.lookupFood;
   process.on('SIGTERM', () => db.close());
   process.on('SIGINT', () => db.close());
-  console.log(`Loaded read-only SQLite FTS5 food DB from ${config.foodDbPath}`);
+  writeStructuredLog({
+    severity: 'INFO',
+    message: 'Loaded read-only SQLite FTS5 food DB',
+    foodDbPath: config.foodDbPath,
+  });
 } else {
-  console.warn(`Food DB not found at ${config.foodDbPath}; falling back to AI_ESTIMATE.`);
+  writeStructuredLog({
+    severity: 'WARNING',
+    message: 'Food DB not found; falling back to AI_ESTIMATE',
+    foodDbPath: config.foodDbPath,
+  });
 }
 
 const app = createApp({ config, lookupFood });
@@ -27,8 +36,15 @@ serve(
     hostname: '0.0.0.0',
   },
   (info) => {
-    console.log(
-      `NutriM&M API listening on http://${info.address}:${info.port} (vertexAi=${config.useVertexAi}, appCheck=${config.enforceAppCheck})`
-    );
+    writeStructuredLog({
+      severity: 'INFO',
+      message: 'NutriM&M API listening',
+      address: info.address,
+      port: info.port,
+      vertexAi: config.useVertexAi,
+      appCheck: config.enforceAppCheck,
+      model: config.modelName,
+      region: config.gcpLocation,
+    });
   }
 );
