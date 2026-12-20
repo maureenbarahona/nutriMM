@@ -56,7 +56,7 @@ flowchart TB
     end
 
     subgraph GCP["Google Cloud Platform — <TU_PROJECT_ID> (us-central1)"]
-        VAI["Vertex AI (gemini-2.5-flash-lite vía ADC)"]
+        VAI["Vertex AI (gemini-3.5-flash-lite vía ADC)"]
         FS["Cloud Firestore nativo (@google-cloud/firestore, TTL 30d)"]
         MON["Cloud Monitoring (Uptime + 5xx + p95 + 429 + Budget)"]
         ADK --> VAI
@@ -208,7 +208,7 @@ Edita `api/.env`:
   GOOGLE_GENAI_USE_VERTEXAI=true
   GOOGLE_CLOUD_PROJECT=<TU_PROJECT_ID>
   GOOGLE_CLOUD_LOCATION=us-central1
-  MODEL_NAME=gemini-2.5-flash-lite
+  MODEL_NAME=gemini-3.5-flash-lite
   ```
 - Si usas **Gemini API Key solo para dev local:**
   ```env
@@ -261,7 +261,7 @@ Abre `http://localhost:9002` en tu navegador.
 | `GOOGLE_GENAI_USE_VERTEXAI` | `true` | `true` usa Vertex AI vía ADC; `false` usa `GEMINI_API_KEY` |
 | `GOOGLE_CLOUD_PROJECT` | — | ID de proyecto GCP para Vertex AI |
 | `GOOGLE_CLOUD_LOCATION` | `us-central1` | Región de Vertex AI |
-| `MODEL_NAME` | `gemini-2.5-flash-lite` | Modelo Gemini configurado para los agentes ADK |
+| `MODEL_NAME` | `gemini-3.5-flash-lite` | Modelo Gemini configurado para los agentes ADK |
 | `GEMINI_API_KEY` | *(vacío)* | Solo requerido en dev local si `GOOGLE_GENAI_USE_VERTEXAI=false` |
 
 ### Frontend (`.env.local` — plantilla en [`.env.example`](.env.example))

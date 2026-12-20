@@ -53,7 +53,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     useVertexAi: env.GOOGLE_GENAI_USE_VERTEXAI !== 'false',
     gcpProject: env.GOOGLE_CLOUD_PROJECT || env.GCLOUD_PROJECT,
     gcpLocation: env.GOOGLE_CLOUD_LOCATION || 'us-central1',
-    modelName: env.MODEL_NAME || 'gemini-2.5-flash-lite',
+    modelName: env.MODEL_NAME || 'gemini-3.5-flash-lite',
     foodDbPath:
       env.FOOD_DB_PATH ||
       path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'data', 'foods.db'),

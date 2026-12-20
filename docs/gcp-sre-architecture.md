@@ -28,7 +28,7 @@ flowchart TB
     end
 
     subgraph GCP["Servicios Nativos GCP — us-central1 (egress $0 intra-región)"]
-        VAI["Vertex AI · gemini-2.5-flash-lite<br/>vía ADC (roles/aiplatform.user)"]
+        VAI["Vertex AI · gemini-3.5-flash-lite<br/>vía ADC (roles/aiplatform.user)"]
         FS["Cloud Firestore nativo (@google-cloud/firestore)<br/>users/{uid}/quotas + ipQuotas + textCache (TTL 30d)"]
         AR["Artifact Registry (us-central1)<br/>Política keep-last-3 (<0.5 GB gratis)"]
         OBS["Cloud Logging (50 GiB gratis) +<br/>Cloud Monitoring (Uptime + Alertas) + Billing Budget"]
@@ -64,7 +64,7 @@ flowchart TB
 | **Cloud Run (`nutrimm`)** | `min=0`, `max=4`, `512 MiB`, `1 vCPU`, `concurrency=40`, `--cpu-throttling` | 2M req · 180k vCPU-s · 360k GiB-s | **\$0.00** |
 | **SQLite FTS5 (INCAP/USDA)** | Embebida dentro de la imagen Docker | Incluida | **\$0.00** |
 | **Cloud Firestore (`us-central1`)** | Cuotas por `uid` + IP hasheada + `textCache` (TTL 30d), solo acceso server-side | 50k lecturas/día · 20k escrituras/día · 1 GiB | **\$0.00** |
-| **Vertex AI (`gemini-2.5-flash-lite`)** | ADC sin API keys + `sharp ≤ 1024 px` + `textCache` + cuota `20/día` | Pago por token | **\$0.20 – \$2.50** |
+| **Vertex AI (`gemini-3.5-flash-lite`)** | ADC sin API keys + `sharp ≤ 1024 px` + `textCache` + cuota `20/día` | Pago por token | **\$0.20 – \$2.50** |
 | **Cloud Build + Artifact Registry** | `cloudbuild.yaml` + `.dockerignore` (`<1 MB`) + limpieza `keep-last-3` | 2,500 build-min/mes · 0.5 GB AR | **\$0.00** |
 | **Cloud Logging & Monitoring** | JSON estructurado + exclusión `/health` (`DEBUG`) + Uptime Check | 50 GiB logs/mes · 1M Uptime Checks | **\$0.00** |
 | **reCAPTCHA Enterprise** *(opcional)* | Detrás de `ENFORCE_RECAPTCHA=true` | 10,000 evaluaciones/mes gratis | **\$0.00** |
@@ -220,7 +220,7 @@ gcloud run deploy nutrimm \
   --max-instances=4 \
   --concurrency=40 \
   --timeout=60 \
-  --set-env-vars="^|^GOOGLE_GENAI_USE_VERTEXAI=true|GOOGLE_CLOUD_PROJECT=${PROJECT_ID}|GOOGLE_CLOUD_LOCATION=${REGION}|DAILY_QUOTA_LIMIT=20|ENFORCE_RECAPTCHA=false|MODEL_NAME=gemini-2.5-flash-lite|SESSION_SECRET=${SESSION_SECRET}|ALLOWED_ORIGINS=https://localhost,capacitor://localhost" \
+  --set-env-vars="^|^GOOGLE_GENAI_USE_VERTEXAI=true|GOOGLE_CLOUD_PROJECT=${PROJECT_ID}|GOOGLE_CLOUD_LOCATION=${REGION}|DAILY_QUOTA_LIMIT=20|ENFORCE_RECAPTCHA=false|MODEL_NAME=gemini-3.5-flash-lite|SESSION_SECRET=${SESSION_SECRET}|ALLOWED_ORIGINS=https://localhost,capacitor://localhost" \
   --project="$PROJECT_ID"
 ```
 
