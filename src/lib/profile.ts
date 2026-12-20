@@ -3,6 +3,14 @@ import { calculateBMIMetrics } from '../../shared/nutrition-math';
 import { appStorage } from './storage';
 import { PLAN_SAFETY_CONFIG } from './plan-config';
 import { DEFAULT_DAILY_GOALS, type DailyGoals } from './score';
+import {
+  DiagnosticGoalSchema,
+  DiagnosticRegionSchema,
+  EatingWindowSchema,
+  FrictionFactorSchema,
+  MedRuleSchema,
+  WearableTypeSchema,
+} from './onboarding-diagnostic';
 
 export const PROFILE_STORAGE_KEY = 'nutrimm-profile';
 export const ONBOARDING_DRAFT_STORAGE_KEY = 'nutrimm-onboarding-draft';
@@ -40,30 +48,50 @@ export const UserProfileSchema = z.object({
   sex: SexSchema,
   heightCm: z.number().min(100).max(250),
   weightKg: z.number().min(30).max(300),
+  targetWeightKg: z.number().min(30).max(300).optional(),
   activityLevel: ActivityLevelSchema,
   goal: UserGoalSchema,
   isPregnant: z.boolean().default(false),
   isBreastfeeding: z.boolean().default(false),
   unitSystem: UnitSystemSchema.default('metric'),
   preferences: z.array(DietaryPreferenceSchema).default([]),
+  diagnosticRegion: DiagnosticRegionSchema.optional(),
+  diagnosticGoal: DiagnosticGoalSchema.optional(),
+  friction: z.array(FrictionFactorSchema).max(2).optional(),
+  eatingWindow: EatingWindowSchema.optional(),
+  wearable: WearableTypeSchema.optional(),
+  meds: z.array(MedRuleSchema).max(4).optional(),
+  commitmentMin: z.number().int().min(1).max(5).optional(),
   onboardingCompleted: z.boolean().default(true),
   updatedAt: z.string(),
 });
 export type UserProfile = z.infer<typeof UserProfileSchema>;
 
+export const OnboardingViewSchema = z.enum(['landing', 'quiz', 'bridge']);
+export type OnboardingView = z.infer<typeof OnboardingViewSchema>;
+
 export const OnboardingDraftSchema = z.object({
+  view: OnboardingViewSchema.default('landing'),
   step: z.number().int().min(0).max(10).default(0),
   countryCode: z.string().min(2).max(3).default('HN'),
+  diagnosticRegion: DiagnosticRegionSchema.default('HN'),
+  diagnosticGoal: DiagnosticGoalSchema.default('longevity'),
+  friction: z.array(FrictionFactorSchema).max(2).default(['portions']),
   age: z.number().int().min(1).max(120).optional(),
   sex: SexSchema.optional(),
   heightCm: z.number().positive().optional(),
   weightKg: z.number().positive().optional(),
+  targetWeightKg: z.number().positive().optional(),
   activityLevel: ActivityLevelSchema.optional(),
   goal: UserGoalSchema.optional(),
   isPregnant: z.boolean().default(false),
   isBreastfeeding: z.boolean().default(false),
   unitSystem: UnitSystemSchema.default('metric'),
   preferences: z.array(DietaryPreferenceSchema).default([]),
+  eatingWindow: EatingWindowSchema.default('early_end'),
+  wearable: WearableTypeSchema.default('health_connect'),
+  meds: z.array(MedRuleSchema).max(4).default(['none']),
+  commitmentMin: z.number().int().min(1).max(5).default(2),
 });
 export type OnboardingDraft = z.infer<typeof OnboardingDraftSchema>;
 
