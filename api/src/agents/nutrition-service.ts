@@ -21,6 +21,7 @@ import type {
   PortionAnalysis,
 } from '../../../shared/schemas.js';
 import type { ApiConfig } from '../config.js';
+import { normalizeSearchText } from '../db/normalize.js';
 import { resizeImageForVision } from '../utils/image.js';
 import {
   BMI_INDICATIONS_INSTRUCTION,
@@ -170,6 +171,52 @@ export function buildPortionAnalysisResult(
   };
 }
 
+const FAST_PATH_STOPWORDS = new Set([
+  'de', 'del', 'la', 'el', 'los', 'las', 'con', 'sin', 'en', 'al', 'y', 'o', 'un', 'una',
+  'of', 'the', 'and', 'with', 'in', 'a', 'an',
+]);
+
+/**
+ * Zero-LLM fast path for text queries: if the regional SQLite FTS5 database has
+ * a high-confidence direct match (exact normalized name or full token overlap),
+ * return exact INCAP/USDA nutrients in <1 ms with 0 Vertex AI tokens.
+ */
+export function findDirectFoodMatch(
+  query: string,
+  candidates: FoodDbRecord[]
+): FoodDbRecord | undefined {
+  if (candidates.length === 0) return undefined;
+  const normQuery = normalizeSearchText(query);
+  if (!normQuery) return undefined;
+
+  const queryTokens = normQuery
+    .split(' ')
+    .filter((tok) => tok.length >= 2 && !FAST_PATH_STOPWORDS.has(tok));
+  if (queryTokens.length === 0) return undefined;
+
+  for (const record of candidates) {
+    const normLocal = normalizeSearchText(record.nameLocal);
+    const normEn = normalizeSearchText(record.nameEn);
+    if (normQuery === normLocal || (normEn && normQuery === normEn)) {
+      return record;
+    }
+  }
+
+  const top = candidates[0];
+  const topLocalTokens = normalizeSearchText(top.nameLocal)
+    .split(' ')
+    .filter((tok) => tok.length >= 2 && !FAST_PATH_STOPWORDS.has(tok));
+  const topCombined = `${normalizeSearchText(top.nameLocal)} ${normalizeSearchText(top.nameEn)}`;
+  const allTokensMatch = queryTokens.every((tok) => topCombined.includes(tok));
+  const coverage = topLocalTokens.length > 0 ? queryTokens.length / topLocalTokens.length : 0;
+
+  if (allTokensMatch && (queryTokens.length >= 2 || coverage >= 0.5)) {
+    return top;
+  }
+
+  return undefined;
+}
+
 export function createAdkNutritionService(options: {
   config: ApiConfig;
   lookupFood?: FoodLookupFn;
@@ -282,6 +329,20 @@ export function createAdkNutritionService(options: {
     },
 
     async analyzeText(input) {
+      // Fast path: resolve direct matches from local SQLite FTS5 (0 LLM tokens, <1 ms)
+      const directCandidates = await lookupFn(input.foodName, input.countryCode, 5);
+      const directMatch = findDirectFoodMatch(input.foodName, directCandidates);
+      if (directMatch) {
+        return buildFoodAnalysisResult(
+          {
+            foodItem: directMatch.nameLocal,
+            matchedFoodId: directMatch.id,
+          },
+          directMatch,
+          input.locale
+        );
+      }
+
       const { output, matched } = await runFoodAgent({
         mode: 'nutrition',
         locale: input.locale,
