@@ -52,15 +52,37 @@ async function runAgentJson<T>(
 ): Promise<T> {
   const runner = new InMemoryRunner({ agent, appName: 'nutrimm_api' });
   let finalText = '';
+  let structuredResponse: unknown = undefined;
+  let lastError: string | null = null;
 
   for await (const event of runner.runEphemeral({ userId: 'api', newMessage })) {
+    const errCode = (event as { errorCode?: string }).errorCode;
+    const errMsg = (event as { errorMessage?: string }).errorMessage;
+    if (errCode || errMsg) {
+      lastError = `Vertex/ADK error [${errCode ?? 'UNKNOWN'}]: ${errMsg ?? 'no details'}`;
+      continue;
+    }
+
+    const setModelRes = (event.actions as { setModelResponse?: unknown } | undefined)
+      ?.setModelResponse;
+    if (setModelRes !== undefined) {
+      structuredResponse = setModelRes;
+    }
+
     if (isFinalResponse(event)) {
       const text = stringifyContent(event).trim();
       if (text) finalText = text;
     }
   }
 
+  if (structuredResponse !== undefined) {
+    return schema.parse(structuredResponse);
+  }
+
   if (!finalText) {
+    if (lastError) {
+      throw new Error(lastError);
+    }
     throw new Error(`ADK agent "${agent.name}" returned an empty response.`);
   }
 
@@ -120,7 +142,10 @@ export function buildPortionAnalysisResult(
   matchedRecord: FoodDbRecord | undefined,
   locale: 'es' | 'en'
 ): PortionAnalysis {
-  const grams = agentOutput.estimatedWeightGrams ?? 100;
+  const grams =
+    agentOutput.estimatedWeightGrams && agentOutput.estimatedWeightGrams > 0
+      ? agentOutput.estimatedWeightGrams
+      : 100;
   const base = buildFoodAnalysisResult(agentOutput, matchedRecord, locale);
   const scaledNutrients = scaleNutrients(base.nutrients, grams);
 
@@ -164,7 +189,7 @@ export function createAdkNutritionService(options: {
     const seenRecords = new Map<string, FoodDbRecord>();
 
     const lookupParamsSchema = z.object({
-      query: z.string().min(1).describe('Food name to look up.'),
+      query: z.string().describe('Food name to look up.'),
       countryCode: z.string().optional().describe('ISO-2 country code (e.g. HN, GT, US).'),
     });
 
@@ -174,6 +199,7 @@ export function createAdkNutritionService(options: {
       parameters: lookupParamsSchema as unknown as ToolInputParameters,
       execute: async (rawInput) => {
         const { query, countryCode } = lookupParamsSchema.parse(rawInput);
+        if (!query.trim()) return { matches: [] };
         const records = await lookupFn(query, countryCode ?? params.countryCode, 5);
         for (const r of records) {
           seenRecords.set(r.id, r);

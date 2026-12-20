@@ -48,9 +48,8 @@ export const FoodAgentOutputSchema = z.object({
     .describe('Exact id from lookup_food result if matched, otherwise null.'),
   estimatedWeightGrams: z
     .number()
-    .positive()
     .optional()
-    .describe('Estimated portion weight in grams (required for portion mode).'),
+    .describe('Estimated portion weight in grams (positive number, required for portion mode).'),
   reasoning: z
     .string()
     .optional()
