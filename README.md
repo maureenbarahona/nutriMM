@@ -198,7 +198,7 @@ Edita `api/.env`:
   ENFORCE_RECAPTCHA=false
   GOOGLE_GENAI_USE_VERTEXAI=true
   GOOGLE_CLOUD_PROJECT=<TU_PROJECT_ID>
-  GOOGLE_CLOUD_LOCATION=us-central1
+  GOOGLE_CLOUD_LOCATION=global
   MODEL_NAME=gemini-3.5-flash-lite
   ```
 - O con **Gemini API Key solo para dev local:**

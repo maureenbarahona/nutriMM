@@ -227,7 +227,7 @@ gcloud run deploy nutrimm \
   --max-instances=4 \
   --concurrency=40 \
   --timeout=60 \
-  --set-env-vars="^|^GOOGLE_GENAI_USE_VERTEXAI=true|GOOGLE_CLOUD_PROJECT=${PROJECT_ID}|GOOGLE_CLOUD_LOCATION=${REGION}|DAILY_QUOTA_LIMIT=20|ENFORCE_RECAPTCHA=false|MODEL_NAME=gemini-3.5-flash-lite|SESSION_SECRET=${SESSION_SECRET}|ALLOWED_ORIGINS=https://localhost,capacitor://localhost" \
+  --set-env-vars="^|^GOOGLE_GENAI_USE_VERTEXAI=true|GOOGLE_CLOUD_PROJECT=${PROJECT_ID}|GOOGLE_CLOUD_LOCATION=global|DAILY_QUOTA_LIMIT=20|ENFORCE_RECAPTCHA=false|MODEL_NAME=gemini-3.5-flash-lite|SESSION_SECRET=${SESSION_SECRET}|ALLOWED_ORIGINS=https://localhost,capacitor://localhost" \
   --project="$PROJECT_ID"
 ```
 
