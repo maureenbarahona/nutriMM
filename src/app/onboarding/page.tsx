@@ -3,12 +3,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  Activity,
+  Armchair,
+  Baby,
   Camera,
   Flame,
+  Footprints,
   Globe,
   Heart,
   Info,
+  Minus,
+  Plus,
   Scale,
   ShieldAlert,
   TrendingDown,
@@ -70,7 +74,7 @@ export default function OnboardingPage() {
   const router = useRouter();
   const { t, locale } = useLanguage();
 
-  const totalSteps = PAYWALL_ENABLED ? 10 : 9;
+  const totalSteps = PAYWALL_ENABLED ? 9 : 8;
 
   const [hydrated, setHydrated] = useState(false);
   const [step, setStep] = useState(0);
@@ -314,10 +318,16 @@ export default function OnboardingPage() {
     clearOnboardingDraft();
 
     if (PAYWALL_ENABLED) {
-      setStep(9);
+      setStep(8);
     } else {
       router.push('/today');
     }
+  };
+
+  const adjustAge = (delta: number) => {
+    const current = Number.isFinite(parsedAge) ? parsedAge : 28;
+    const next = Math.min(110, Math.max(1, current + delta));
+    setAgeStr(String(next));
   };
 
   const countryInfo = getCountryTableSource(countryCode);
@@ -327,7 +337,7 @@ export default function OnboardingPage() {
       <StepProgress
         currentStep={step + 1}
         totalSteps={totalSteps}
-        showBack={step > 0 && step < 9}
+        showBack={step > 0 && step < 8}
         onBack={() => setStep((s) => Math.max(0, s - 1))}
       />
 
@@ -385,7 +395,7 @@ export default function OnboardingPage() {
         </QuizStep>
       )}
 
-      {/* Step 2: Age (>=18 gate), Sex, Pregnancy/Breastfeeding */}
+      {/* Step 2: Age (>=18 gate), Sex, Stage, and Physical Activity Level */}
       {step === 2 && (
         <QuizStep
           title={t('Onboarding.ageSexTitle')}
@@ -394,23 +404,54 @@ export default function OnboardingPage() {
           primaryDisabled={!ageValid || ageIsMinor}
           onPrimary={() => setStep(3)}
         >
-          <Card className="rounded-3xl border-border/70">
-            <CardContent className="p-5 space-y-5">
-              <div className="space-y-2">
-                <label htmlFor="onboarding-age" className="block text-sm font-bold text-foreground">
+          <Card className="rounded-3xl border-border/70 shadow-sm">
+            <CardContent className="p-5 sm:p-6 space-y-6">
+              {/* Age with tactile +/- steppers */}
+              <div className="space-y-2.5">
+                <label htmlFor="onboarding-age" className="block text-sm font-extrabold text-foreground">
                   {t('Onboarding.ageLabel')}
                 </label>
-                <Input
-                  id="onboarding-age"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={110}
-                  value={ageStr}
-                  onChange={(e) => setAgeStr(e.target.value)}
-                  className="min-h-12 rounded-2xl text-lg font-bold tabular-nums"
-                  aria-invalid={ageIsMinor}
-                />
+                <div className="flex items-center gap-2.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={() => adjustAge(-1)}
+                    aria-label={t('Onboarding.ageDecreaseAria')}
+                    className="min-h-12 min-w-12 rounded-2xl shrink-0"
+                  >
+                    <Minus className="h-5 w-5" aria-hidden="true" />
+                  </Button>
+                  <div className="relative flex-1">
+                    <Input
+                      id="onboarding-age"
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={110}
+                      value={ageStr}
+                      onChange={(e) => setAgeStr(e.target.value)}
+                      className="min-h-12 rounded-2xl text-center text-xl font-extrabold tabular-nums pr-14"
+                      aria-invalid={ageIsMinor}
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground"
+                    >
+                      {t('Onboarding.ageUnit')}
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={() => adjustAge(1)}
+                    aria-label={t('Onboarding.ageIncreaseAria')}
+                    className="min-h-12 min-w-12 rounded-2xl shrink-0"
+                  >
+                    <Plus className="h-5 w-5" aria-hidden="true" />
+                  </Button>
+                </div>
               </div>
 
               {ageIsMinor && (
@@ -428,17 +469,18 @@ export default function OnboardingPage() {
                 </div>
               )}
 
-              <div className="space-y-2">
-                <p className="text-sm font-bold text-foreground">{t('Onboarding.sexLabel')}</p>
-                <div className="grid grid-cols-2 gap-3">
+              {/* Biological sex */}
+              <div className="space-y-2.5 pt-2 border-t border-border/70">
+                <p className="text-sm font-extrabold text-foreground">{t('Onboarding.sexLabel')}</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <OptionCard
-                    title={t('BMICalculator.female')}
+                    title={t('Onboarding.sexFemale')}
                     icon={<User className="h-5 w-5" />}
                     selected={sex === 'female'}
                     onClick={() => setSex('female')}
                   />
                   <OptionCard
-                    title={t('BMICalculator.male')}
+                    title={t('Onboarding.sexMale')}
                     icon={<User className="h-5 w-5" />}
                     selected={sex === 'male'}
                     onClick={() => {
@@ -450,25 +492,60 @@ export default function OnboardingPage() {
                 </div>
               </div>
 
+              {/* Conditional stage (female only) */}
               {sex === 'female' && (
-                <div className="space-y-2.5 pt-2 border-t border-border">
-                  <p className="text-sm font-bold text-foreground">
+                <div className="space-y-2.5 pt-2 border-t border-border/70">
+                  <p className="text-sm font-extrabold text-foreground">
                     {t('Onboarding.stageOptionalLabel')}
                   </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <OptionCard
-                      title={t('BMICalculator.pregnant')}
+                      title={t('Onboarding.stagePregnant')}
+                      description={t('Onboarding.stagePregnantHint')}
+                      icon={<Heart className="h-5 w-5" />}
                       selected={isPregnant}
                       onClick={() => setIsPregnant((v) => !v)}
                     />
                     <OptionCard
-                      title={t('BMICalculator.breastfeeding')}
+                      title={t('Onboarding.stageBreastfeeding')}
+                      description={t('Onboarding.stageBreastfeedingHint')}
+                      icon={<Baby className="h-5 w-5" />}
                       selected={isBreastfeeding}
                       onClick={() => setIsBreastfeeding((v) => !v)}
                     />
                   </div>
                 </div>
               )}
+
+              {/* Physical activity level */}
+              <div className="space-y-2.5 pt-2 border-t border-border/70">
+                <p className="text-sm font-extrabold text-foreground">
+                  {t('Onboarding.activitySectionLabel')}
+                </p>
+                <div className="space-y-2.5">
+                  <OptionCard
+                    title={t('Onboarding.activitySedentary')}
+                    description={t('Onboarding.activitySedentaryDesc')}
+                    icon={<Armchair className="h-5 w-5" />}
+                    selected={activityLevel === 'sedentary'}
+                    onClick={() => setActivityLevel('sedentary')}
+                  />
+                  <OptionCard
+                    title={t('Onboarding.activityModerate')}
+                    description={t('Onboarding.activityModerateDesc')}
+                    icon={<Footprints className="h-5 w-5" />}
+                    selected={activityLevel === 'moderate'}
+                    onClick={() => setActivityLevel('moderate')}
+                  />
+                  <OptionCard
+                    title={t('Onboarding.activityActive')}
+                    description={t('Onboarding.activityActiveDesc')}
+                    icon={<Flame className="h-5 w-5" />}
+                    selected={activityLevel === 'active'}
+                    onClick={() => setActivityLevel('active')}
+                  />
+                </div>
+              </div>
             </CardContent>
           </Card>
         </QuizStep>
@@ -660,49 +737,15 @@ export default function OnboardingPage() {
         </QuizStep>
       )}
 
-      {/* Step 5: Activity level */}
+      {/* Step 5: Dietary preferences (optional & skippable) */}
       {step === 5 && (
-        <QuizStep
-          title={t('Onboarding.activityTitle')}
-          subtitle={t('Onboarding.activitySubtitle')}
-          primaryLabel={t('Onboarding.continueCta')}
-          onPrimary={() => setStep(6)}
-        >
-          <div className="space-y-3">
-            <OptionCard
-              title={t('Onboarding.activitySedentary')}
-              description={t('Onboarding.activitySedentaryDesc')}
-              icon={<Activity className="h-5 w-5" />}
-              selected={activityLevel === 'sedentary'}
-              onClick={() => setActivityLevel('sedentary')}
-            />
-            <OptionCard
-              title={t('Onboarding.activityModerate')}
-              description={t('Onboarding.activityModerateDesc')}
-              icon={<Activity className="h-5 w-5" />}
-              selected={activityLevel === 'moderate'}
-              onClick={() => setActivityLevel('moderate')}
-            />
-            <OptionCard
-              title={t('Onboarding.activityActive')}
-              description={t('Onboarding.activityActiveDesc')}
-              icon={<Flame className="h-5 w-5" />}
-              selected={activityLevel === 'active'}
-              onClick={() => setActivityLevel('active')}
-            />
-          </div>
-        </QuizStep>
-      )}
-
-      {/* Step 6: Dietary preferences (optional & skippable) */}
-      {step === 6 && (
         <QuizStep
           title={t('Onboarding.preferencesTitle')}
           subtitle={t('Onboarding.preferencesSubtitle')}
           primaryLabel={t('Onboarding.continueCta')}
-          onPrimary={() => setStep(7)}
+          onPrimary={() => setStep(6)}
           skipLabel={t('Onboarding.skipStep')}
-          onSkip={() => setStep(7)}
+          onSkip={() => setStep(6)}
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {DIETARY_OPTIONS.map((pref) => (
@@ -717,24 +760,24 @@ export default function OnboardingPage() {
         </QuizStep>
       )}
 
-      {/* Step 7: Try your first photo (real scan flow BEFORE any paywall) */}
-      {step === 7 && (
+      {/* Step 6: Try your first photo (real scan flow BEFORE any paywall) */}
+      {step === 6 && (
         <QuizStep
           title={t('Onboarding.firstPhotoTitle')}
           subtitle={t('Onboarding.firstPhotoSubtitle')}
           skipLabel={t('Onboarding.skipFirstPhoto')}
-          onSkip={() => setStep(8)}
+          onSkip={() => setStep(7)}
         >
           <div className="flex items-center gap-2 rounded-2xl bg-primary-soft/45 px-4 py-3 text-sm font-semibold text-foreground">
             <Camera className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
             <span>{t('Onboarding.firstPhotoHint')}</span>
           </div>
-          <UnifiedScanner compact onMealSaved={() => setStep(8)} />
+          <UnifiedScanner compact onMealSaved={() => setStep(7)} />
         </QuizStep>
       )}
 
-      {/* Step 8: Plan reveal */}
-      {step === 8 && (
+      {/* Step 7: Plan reveal */}
+      {step === 7 && (
         <QuizStep
           title={t('Onboarding.planRevealTitle')}
           subtitle={t('Onboarding.planRevealSubtitle')}
@@ -806,8 +849,8 @@ export default function OnboardingPage() {
         </QuizStep>
       )}
 
-      {/* Step 9: Soft Paywall Mockup (only when NEXT_PUBLIC_PAYWALL_ENABLED=true) */}
-      {step === 9 && PAYWALL_ENABLED && (
+      {/* Step 8: Soft Paywall Mockup (only when NEXT_PUBLIC_PAYWALL_ENABLED=true) */}
+      {step === 8 && PAYWALL_ENABLED && (
         <PaywallScreen onContinueFree={() => router.push('/today')} />
       )}
     </div>
