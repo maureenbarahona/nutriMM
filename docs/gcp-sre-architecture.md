@@ -1,6 +1,6 @@
 # Arquitectura 100 % GCP Puro, Costos y SRE — NutriM&M
 
-> **Rama:** `gcp-pure` (**cero Firebase** — sin `firebase`, sin `firebase-admin`, sin App Hosting, sin `firestore.rules`)  
+> **Rama:** `gcp-pure` (**100 % Google Cloud Platform nativo**)  
 > **Proyecto GCP:** `<TU_PROJECT_ID>`  
 > **Región óptima (desde Honduras):** `us-central1` (Iowa, EE. UU. — Tier 1)  
 > **Servicio único:** Cloud Run `nutrimm` (sirve Frontend estático `out/` + API `/v1/*` + SQLite FTS5)  
@@ -73,13 +73,20 @@ flowchart TB
 
 ## 4. Runbook 100 % `gcloud` desde GitHub (`<TU_PROJECT_ID>`)
 
-> Ejecuta todo directamente en **Google Cloud Shell** (`https://shell.cloud.google.com`) o en tu terminal local con `gcloud` y `git`. **No necesitas `firebase-tools` ni configurar Firebase.**
+> Ejecuta todo directamente en **Google Cloud Shell** (`https://shell.cloud.google.com`) o en tu terminal local con `gcloud` y `git`. Solo requiere CLI de Google Cloud (`gcloud`).
 
 ### Paso 0 — Facturación (Billing), presupuesto, limpieza opcional y clonado
 
 1. **Habilitar Billing (obligatorio para Cloud Run, Cloud Build y Vertex AI):**
    - Aunque la arquitectura opera dentro del **Always Free Tier (\$0 fijos)**, Google Cloud exige una **cuenta de facturación vinculada** para permitir despliegues de Cloud Run.
-   - Ve a **Google Cloud Console → Billing → Link a billing account** para `<TU_PROJECT_ID>` y crea enseguida un **Budget de \$10 USD/mes** con alertas al **50 %**, **80 %** y **100 %**.
+   - *(Opcional — proyecto GCP 100 % nuevo)* Si deseas partir de un proyecto completamente virgen en Google Cloud:
+     ```bash
+     export PROJECT_ID="nutrimm-prod-$(date +%Y%m)"
+     gcloud projects create "$PROJECT_ID" --name="NutriMM Prod"
+     gcloud billing accounts list
+     gcloud billing projects link "$PROJECT_ID" --billing-account="<BILLING_ACCOUNT_ID>"
+     ```
+   - Ve a **Google Cloud Console → Billing → Budgets & alerts** y crea un **Budget de \$10 USD/mes** con alertas al **50 %**, **80 %** y **100 %**.
 2. *(Opcional — empezar limpio si hubo despliegues previos)* Usa el script seguro con dry-run por defecto [`scripts/gcp-cleanup.sh`](../scripts/gcp-cleanup.sh) (nunca borra tu proyecto ni Firestore):
    ```bash
    export PROJECT_ID="<TU_PROJECT_ID>"

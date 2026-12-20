@@ -4,7 +4,7 @@ let cachedDb: Firestore | null = null;
 
 /**
  * Native Google Cloud Firestore client authenticated via Cloud Run ADC
- * (Service Account with `roles/datastore.user`). Zero Firebase Admin SDK.
+ * (Service Account with `roles/datastore.user`).
  */
 export function getFirestoreDb(): Firestore {
   if (!cachedDb) {

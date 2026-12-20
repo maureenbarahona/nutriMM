@@ -26,9 +26,9 @@
 
 ---
 
-## Arquitectura actual (100 % GCP puro — cero Firebase)
+## Arquitectura actual (100 % Google Cloud Platform)
 
-NutriM&M empaqueta el **frontend estático** (Next.js 16 App Router, sin SDKs de IA ni de Firebase) y el **backend** (`/api`, Node 22 + Hono + `@google/adk` + SQLite FTS5) en **un único servicio de Google Cloud Run (`us-central1`, Tier 1)**, compartiendo esquemas Zod y matemática nutricional determinística en `shared/`.
+NutriM&M empaqueta el **frontend estático** (Next.js 16 App Router, sin SDKs de IA ni secretos) y el **backend** (`/api`, Node 22 + Hono + `@google/adk` + SQLite FTS5) en **un único servicio de Google Cloud Run (`us-central1`, Tier 1)**, compartiendo esquemas Zod y matemática nutricional determinística en `shared/`.
 
 ```mermaid
 flowchart TB
@@ -68,7 +68,7 @@ flowchart TB
     APK -- "HTTPS JSON + Bearer Token" --> LOG
 ```
 
-> **Guía completa SRE 100 % GCP (sin Firebase), región óptima para Honduras, costos y alertas:** consulta [`docs/gcp-sre-architecture.md`](docs/gcp-sre-architecture.md).
+> **Guía completa SRE 100 % GCP, región óptima para Honduras, costos y alertas:** consulta [`docs/gcp-sre-architecture.md`](docs/gcp-sre-architecture.md).
 
 ### Decisiones técnicas clave
 
@@ -85,44 +85,46 @@ flowchart TB
 
 ```text
 nutriMM/
+├── Dockerfile                     # Contenedor unificado (out/ + /api + foods.db) para Cloud Run
+├── cloudbuild.yaml                # Build de imagen única en Cloud Build
+├── .dockerignore                  # Contexto mínimo (< 1 MB)
+├── scripts/
+│   └── gcp-cleanup.sh             # Script seguro (dry-run por defecto) para limpiar recursos GCP
 ├── shared/                        # Fuente única de verdad (compartida por frontend y /api)
 │   ├── schemas.ts                 # Esquemas Zod y tipos de dominio / requests / responses
 │   └── nutrition-math.ts          # IMC OMS, Mifflin-St Jeor, resumen diario y escalado 100 g
-├── api/                           # Servicio HTTP independiente para Cloud Run (Node 22 + Hono)
-│   ├── Dockerfile                 # Multi-stage node:22-slim (contexto: raíz del repo)
+├── api/                           # Servicio HTTP Cloud Run (Node 22 + Hono + @google/adk)
 │   ├── .env.example               # Variables de entorno del backend
-│   ├── README.md                  # Comandos de despliegue en Cloud Run
+│   ├── README.md                  # Referencia de endpoints y scripts
 │   ├── package.json
 │   ├── tsconfig.json
-│   ├── eslint.config.mjs
 │   ├── src/
 │   │   ├── index.ts               # Arranque HTTP (0.0.0.0:$PORT)
-│   │   ├── app.ts                 # Rutas /health y /v1/* + CORS + límite 10 MB
+│   │   ├── app.ts                 # /health, /v1/session, /v1/* y servidor estático out/
 │   │   ├── config.ts              # Carga tipada de variables de entorno
-│   │   ├── firebase.ts            # Inicialización singleton de firebase-admin (ADC)
+│   │   ├── firestore.ts           # Cliente nativo @google-cloud/firestore vía ADC
+│   │   ├── static-web.ts          # Servidor seguro para el export estático Next.js
 │   │   ├── middleware/
-│   │   │   ├── auth.ts            # Verificación Firebase Auth ID Token + App Check opcional
-│   │   │   └── quota.ts           # Cuota diaria transaccional en Firestore (429)
-│   │   ├── agents/
-│   │   │   ├── config.ts          # Modelo ADK, prompts concisos y schemas de salida
-│   │   │   ├── food-lookup.ts     # Contrato FoodLookupFn (se conecta a SQLite FTS5 en Fase 3)
-│   │   │   └── nutrition-service.ts # Agentes ADK + ensamblado determinístico de nutrientes
-│   │   └── utils/
-│   │       └── image.ts           # Validación y reescalado de imágenes ≤ 1024 px (sharp)
-│   └── tests/
-│       ├── app.test.ts            # Pruebas HTTP: 401 auth/App Check, 429 cuota, CORS, 400/200
-│       └── phase2.test.ts         # Pruebas: Mifflin-St Jeor, resumen diario, sharp, ADK/source
-├── src/                           # Frontend Next.js 15 App Router + React 19 + Tailwind 3.4
-│   ├── app/                       # Rutas, layout, globals.css y puente temporal actions.ts
-│   ├── components/                # UI limpia (shadcn/ui mínimo + componentes de dominio)
-│   ├── context/                   # LanguageProvider (es/en) y TokenProvider
-│   ├── hooks/                     # use-food-log, use-analysis-cache, use-toast
-│   ├── lib/                       # types (reexporta shared/schemas), utils, constants
+│   │   │   ├── session.ts         # Tokens anónimos HMAC-SHA256 + reCAPTCHA Enterprise opcional
+│   │   │   ├── quota.ts           # Cuota diaria transaccional por uid + IP hasheada (429)
+│   │   │   └── logger.ts          # Logs JSON estructurados para Cloud Logging
+│   │   ├── cache/
+│   │   │   └── text-cache.ts      # Caché compartida en Cloud Firestore con TTL 30 días
+│   │   ├── db/                    # SQLite FTS5 (INCAP / USDA) y mapa de países
+│   │   ├── agents/                # Agentes @google/adk y tool lookup_food
+│   │   └── utils/image.ts         # Validación y reescalado ≤ 1024 px (sharp)
+│   └── tests/                     # 18 pruebas automatizadas (auth HMAC, cuotas, FTS5, ADK)
+├── src/                           # Frontend Next.js 16 App Router + React 19 + Tailwind 3.4
+│   ├── app/                       # /today, /progress, /scan, /coach, /profile, /onboarding
+│   ├── components/                # Sistema de diseño "Confianza cálida" + Mascot Guara
+│   ├── context/                   # LanguageProvider, ThemeProvider, TokenProvider
+│   ├── hooks/                     # use-food-log, use-analysis-cache, use-user-profile, use-entitlements
+│   ├── lib/                       # api.ts (sesión HMAC), score.ts, profile.ts, plan-config.ts, thumbnail.ts
 │   └── messages/                  # es.json y en.json
-├── package.json                   # Dependencias del frontend (0 vulnerabilidades, sin Genkit)
-├── next.config.ts                 # TypeScript y ESLint estrictos en build
-├── apphosting.yaml                # Configuración Firebase App Hosting (frontend web)
-└── firebase.json                  # Configuración Firebase
+├── docs/
+│   ├── gcp-sre-architecture.md    # Arquitectura GCP, costos, runbook, logs y alertas
+│   └── design-system.md           # Tokens WCAG AA, componentes y reglas de Guara
+└── tests/                         # 14 pruebas unitarias del frontend (score, profile, thumbnail)
 ```
 
 ---
@@ -131,11 +133,12 @@ nutriMM/
 
 | Método | Endpoint | Auth | Cuota | Descripción |
 | :--- | :--- | :---: | :---: | :--- |
-| `GET` | `/health` | No | No | Verifica estado del servicio, modo Vertex AI y estado de App Check |
-| `POST` | `/v1/analyze-image` | Bearer ID Token | Sí | Identificación por foto (reescalada ≤ 1024 px) + nutrientes por 100 g + `source` |
-| `POST` | `/v1/analyze-text` | Bearer ID Token | Sí | Búsqueda nutricional por nombre + IG + `source` |
-| `POST` | `/v1/estimate-portions` | Bearer ID Token | Sí | Estimación de gramos, calorías, Modelo de Mano, IG y `source` |
-| `POST` | `/v1/bmi` | Bearer ID Token | Sí | IMC + Mifflin-St Jeor en código + indicaciones textuales vía ADK |
+| `GET` | `/health` | No | No | Verifica estado del servicio (`vertexAi`, `recaptchaEnforced`, `staticFrontend`) |
+| `POST` | `/v1/session` | No | No | Emite token de sesión anónima firmado con HMAC-SHA256 |
+| `POST` | `/v1/analyze-image` | Bearer Session Token | Sí | Identificación por foto (`≤ 1024 px`) + nutrientes por 100 g + `source` |
+| `POST` | `/v1/analyze-text` | Bearer Session Token | Sí | Búsqueda nutricional por nombre + caché Firestore + IG + `source` |
+| `POST` | `/v1/estimate-portions` | Bearer Session Token | Sí | Estimación de gramos, calorías, Modelo de Mano, IG y `source` |
+| `POST` | `/v1/bmi` | Bearer Session Token | Sí | IMC + Mifflin-St Jeor en código + indicaciones textuales vía ADK |
 
 ---
 
@@ -152,44 +155,32 @@ nutriMM/
 
 - **Node.js `22 LTS`** (recomendado; compatible con `>= 20`) y **npm**.
 - Para pruebas automatizadas (`npm --prefix api test`): **no necesitas credenciales GCP ni API keys** (usan mocks en memoria).
-- Para llamadas reales a Gemini desde `/api` en local: elige una de estas dos opciones:
-  - **Opción A (Vertex AI vía ADC — igual que producción):** `gcloud auth application-default login` + `GOOGLE_GENAI_USE_VERTEXAI=true` + `GOOGLE_CLOUD_PROJECT=<tu-proyecto>`.
-  - **Opción B (solo dev local con API key):** `GOOGLE_GENAI_USE_VERTEXAI=false` + `GEMINI_API_KEY=<tu-clave-de-ai-studio>`.
+- Para llamadas reales a Gemini desde `/api` en local:
+  - **Opción A (Vertex AI vía ADC — igual que producción):** `gcloud auth application-default login` + `GOOGLE_GENAI_USE_VERTEXAI=true` + `GOOGLE_CLOUD_PROJECT=<TU_PROJECT_ID>`.
+  - **Opción B (solo dev local con API key):** `GOOGLE_GENAI_USE_VERTEXAI=false` + `GEMINI_API_KEY=<tu-clave>`.
 
 ### Paso 1 — Instalar dependencias (frontend y backend)
 
 ```bash
-# Desde la raíz del repositorio
 npm install
 npm --prefix api install
 ```
 
-### Paso 2 — Ejecutar la suite de verificación completa (sin credenciales)
+### Paso 2 — Ejecutar la suite de verificación completa (32 pruebas, sin credenciales)
 
 ```bash
-# 1. Backend (/api): tipos, linter, 11 pruebas automatizadas y compilación
+# 1. Backend (/api): tipos, linter, 18 pruebas y build + SQLite FTS5
 npm --prefix api run typecheck
 npm --prefix api run lint
 npm --prefix api test
 npm --prefix api run build
 
-# 2. Frontend (raíz): tipos, linter y build de producción
+# 2. Frontend (raíz): tipos, linter, 14 pruebas y build de producción
 npm run typecheck
 npm run lint
+./api/node_modules/.bin/tsx --test tests/*.test.ts
 npm run build
 ```
-
-Las 11 pruebas de `/api` validan sin depender de la nube:
-- `GET /health` sin autenticación (`200`).
-- Rechazo `401` sin header `Authorization` o con token inválido.
-- Verificación `401` de `X-Firebase-AppCheck` cuando `ENFORCE_APPCHECK=true`.
-- Cuota diaria por `uid` devolviendo `429` y headers `X-Quota-Limit` / `X-Quota-Remaining`.
-- CORS habilitado para `https://localhost` y `capacitor://localhost`, bloqueando orígenes desconocidos.
-- Validación Zod (`400`) y respuestas estructuradas (`200`) en los 4 endpoints `/v1/*`.
-- Cálculo determinístico de IMC + **Mifflin-St Jeor** (incluyendo embarazo `+300 kcal` y lactancia `+500 kcal`).
-- Resumen diario con mapeo ES/EN y exclusión de ácidos grasos saturados del total de grasas.
-- Reescalado de imágenes con `sharp` a máximo `1024 px` JPEG.
-- Ensamblado con trazabilidad `INCAP:<id>` (priorizando BD sobre memoria del LLM) y respaldo `AI_ESTIMATE`.
 
 ### Paso 3 — Configurar variables de entorno locales de `/api`
 
@@ -198,19 +189,19 @@ cp api/.env.example api/.env
 ```
 
 Edita `api/.env`:
-- Si usas **Vertex AI (ADC):**
+- Con **Vertex AI (ADC):**
   ```env
   PORT=8080
   ALLOWED_ORIGINS=http://localhost:9002,https://localhost,capacitor://localhost
-  FIREBASE_PROJECT_ID=<TU_PROJECT_ID>
   DAILY_QUOTA_LIMIT=20
-  ENFORCE_APPCHECK=false
+  SESSION_SECRET=dev-secret-local-change-in-prod
+  ENFORCE_RECAPTCHA=false
   GOOGLE_GENAI_USE_VERTEXAI=true
   GOOGLE_CLOUD_PROJECT=<TU_PROJECT_ID>
   GOOGLE_CLOUD_LOCATION=us-central1
   MODEL_NAME=gemini-3.5-flash-lite
   ```
-- Si usas **Gemini API Key solo para dev local:**
+- O con **Gemini API Key solo para dev local:**
   ```env
   GOOGLE_GENAI_USE_VERTEXAI=false
   GEMINI_API_KEY=tu_clave_real
@@ -226,9 +217,9 @@ npm --prefix api run dev
 Verifica que respondió:
 ```bash
 curl http://localhost:8080/health
-# {"status":"ok","vertexAi":true,"appCheckEnforced":false}
+# {"status":"ok","vertexAi":true,"recaptchaEnforced":false,"staticFrontend":false}
 
-# Confirmar que /v1/* rechaza peticiones sin token Firebase Auth:
+# Confirmar que /v1/* rechaza peticiones sin token de sesión:
 curl -i -X POST http://localhost:8080/v1/analyze-text \
   -H "Content-Type: application/json" \
   -d '{"foodName":"Manzana"}'
@@ -240,9 +231,8 @@ curl -i -X POST http://localhost:8080/v1/analyze-text \
 npm run dev
 ```
 
-Abre `http://localhost:9002` en tu navegador.
+Abre `http://localhost:9002` en tu navegador. El cliente HTTP [`src/lib/api.ts`](src/lib/api.ts) solicita automáticamente un token firmado en `POST /v1/session` y lo adjunta a cada análisis.
 
-> **Nota sobre la conexión Frontend → `/api`:** El middleware de `/api` exige un ID Token válido de Firebase Auth en `Authorization: Bearer <token>`. El cliente HTTP del frontend con **Firebase Auth anónima** (`src/lib/api.ts`) se conecta en la **Fase 4** de la refactorización; hasta entonces, para probar `/v1/*` contra `/api` en local usa `curl` con un Firebase ID Token real o la suite `npm --prefix api test`. El módulo `/history` (resumen diario) ya funciona 100 % en local sin depender del LLM.
 > **Nota sobre `npm run build`:** detén `npm run dev` antes de ejecutar `npm run build` para evitar escritura simultánea sobre `.next/`.
 
 ---
@@ -254,25 +244,24 @@ Abre `http://localhost:9002` en tu navegador.
 | Variable | Por defecto | Descripción |
 | :--- | :--- | :--- |
 | `PORT` | `8080` | Puerto HTTP (inyectado automáticamente por Cloud Run) |
-| `ALLOWED_ORIGINS` | `http://localhost:9002,http://localhost:3000,https://localhost,capacitor://localhost` | Lista CORS separada por comas |
-| `FIREBASE_PROJECT_ID` | — | ID del proyecto Firebase para `firebase-admin` (Auth, App Check, Firestore) |
-| `DAILY_QUOTA_LIMIT` | `20` | Límite diario de análisis por `uid` |
-| `ENFORCE_APPCHECK` | `false` | Activa validación obligatoria de `X-Firebase-AppCheck` |
+| `ALLOWED_ORIGINS` | `http://localhost:9002,http://localhost:3000,https://localhost,capacitor://localhost` | Lista CORS separada por comas (en web mismo origen no requiere CORS) |
+| `DAILY_QUOTA_LIMIT` | `20` | Límite diario por sesión anónima (`3x` por IP hasheada) en Cloud Firestore |
+| `SESSION_SECRET` | *(efímero en dev)* | Secreto HMAC-SHA256 para firmar tokens anónimos en `/v1/session` |
+| `SESSION_TTL_SECONDS` | `604800` | Vigencia del token anónimo (7 días) |
+| `ENFORCE_RECAPTCHA` | `false` | Activa validación obligatoria de `X-Recaptcha-Token` (reCAPTCHA Enterprise) |
 | `GOOGLE_GENAI_USE_VERTEXAI` | `true` | `true` usa Vertex AI vía ADC; `false` usa `GEMINI_API_KEY` |
-| `GOOGLE_CLOUD_PROJECT` | — | ID de proyecto GCP para Vertex AI |
-| `GOOGLE_CLOUD_LOCATION` | `us-central1` | Región de Vertex AI |
+| `GOOGLE_CLOUD_PROJECT` | — | ID de proyecto GCP para Vertex AI y Cloud Firestore |
+| `GOOGLE_CLOUD_LOCATION` | `us-central1` | Región de Vertex AI (`us-central1` o `global`) |
 | `MODEL_NAME` | `gemini-3.5-flash-lite` | Modelo Gemini configurado para los agentes ADK |
+| `STATIC_DIR` | *(vacío)* | Ruta al export estático (`out/`) para servir web + API en el mismo Cloud Run |
 | `GEMINI_API_KEY` | *(vacío)* | Solo requerido en dev local si `GOOGLE_GENAI_USE_VERTEXAI=false` |
 
 ### Frontend (`.env.local` — plantilla en [`.env.example`](.env.example))
 
 | Variable | Descripción |
 | :--- | :--- |
-| `NEXT_PUBLIC_API_BASE` | URL base del backend en Cloud Run (por defecto `http://localhost:8080`) |
-| `NEXT_PUBLIC_FIREBASE_API_KEY` | API Key pública de tu Web App en Firebase (Auth anónima; sin secretos) |
-| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | Dominio Auth de Firebase (`<project>.firebaseapp.com`) |
-| `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | ID del proyecto Firebase (`<TU_PROJECT_ID>`) |
-| `NEXT_PUBLIC_FIREBASE_APP_ID` | App ID pública de tu Web App en Firebase |
+| `NEXT_PUBLIC_API_BASE` | Vacío en producción Cloud Run (mismo origen `/v1/*`); URL del servicio Cloud Run en Capacitor Android |
+| `NEXT_PUBLIC_PAYWALL_ENABLED` | `false` por defecto; muestra la vista previa de paywall al final del onboarding si es `true` |
 | `CAPACITOR_APP_ID` | *(Opcional)* `applicationId` de Android para Capacitor (por defecto `com.nutrimm.app`) |
 
 ---
@@ -285,9 +274,9 @@ Abre `http://localhost:9002` en tu navegador.
 | :--- | :--- |
 | `npm run dev` | Inicia Next.js en `http://localhost:9002` |
 | `npm run typecheck` | Verificación estricta de TypeScript (`tsc --noEmit`) |
-| `npm run lint` | Linter Next.js + TypeScript (`next lint`) |
-| `npm run build` | Compilación de producción web con TS y ESLint estrictos |
-| `npm run build:static` | Exporta bundle estático en `out/` (`BUILD_TARGET=android`) |
+| `npm run lint` | Linter ESLint 9 sobre `src/` y `shared/` |
+| `npm run build` | Compilación de producción web |
+| `npm run build:static` | Exporta bundle estático en `out/` (`BUILD_TARGET=android` / `static`) |
 | `npm run build:android` | Exporta `out/` y ejecuta `npx cap sync android` |
 | `npm run start` | Sirve el build de producción |
 
@@ -297,10 +286,10 @@ Abre `http://localhost:9002` en tu navegador.
 | :--- | :--- |
 | `npm --prefix api run dev` | Servidor Hono con recarga automática (`tsx watch`) en `:8080` |
 | `npm --prefix api run build:db` | Genera `api/data/foods.db` (SQLite FTS5) desde CSV (`incap.csv` / `incap.sample.csv`) |
-| `npm --prefix api test` | Suite de pruebas automatizadas (`node:test` + `tsx`, 16 pruebas) |
+| `npm --prefix api test` | Suite de pruebas automatizadas (`node:test` + `tsx`, 18 pruebas) |
 | `npm --prefix api run typecheck` | Verificación estricta de TypeScript (`tsc --noEmit`) |
 | `npm --prefix api run lint` | ESLint 9 flat config sobre `src`, `tests` y `scripts` |
-| `npm --prefix api run build` | Compila TS (`api/dist/`) y construye `api/data/foods.db` |
+| `npm --prefix api run build` | Limpia `dist/`, compila TS (`api/dist/`) y construye `api/data/foods.db` |
 | `npm --prefix api start` | Ejecuta el bundle compilado en Node 22 |
 
 ---
@@ -310,7 +299,7 @@ Abre `http://localhost:9002` en tu navegador.
 > Requiere **Android Studio + Android SDK** (`ANDROID_HOME` configurado) y Java 17+.
 
 ```bash
-# 1. Configurar .env.local con NEXT_PUBLIC_API_BASE apuntando a tu URL de Cloud Run y NEXT_PUBLIC_FIREBASE_*
+# 1. Configurar .env.local con NEXT_PUBLIC_API_BASE apuntando a tu URL de Cloud Run
 cp .env.example .env.local
 
 # 2. (Una sola vez) Agregar la plataforma nativa Android
@@ -327,22 +316,23 @@ npx cap open android
 
 ## Despliegue en Google Cloud (100 % GCP Puro, SRE Cost-Optimal)
 
-Toda la arquitectura de producción sin Firebase, selección de región para Honduras (**`us-central1`**), estimación de costos (**\$0–\$3 USD/mes**), permisos IAM de mínimo privilegio (`nutrimm-api-sa`), limpieza automática de Artifact Registry, logs estructurados, Uptime Checks y alertas están documentados paso a paso en **[`docs/gcp-sre-architecture.md`](docs/gcp-sre-architecture.md)**.
+Toda la arquitectura de producción en Google Cloud, selección de región para Honduras (**`us-central1`**), estimación de costos (**\$0–\$3 USD/mes**), permisos IAM de mínimo privilegio (`nutrimm-api-sa`), limpieza automática de Artifact Registry, logs estructurados, Uptime Checks y alertas están documentados paso a paso en **[`docs/gcp-sre-architecture.md`](docs/gcp-sre-architecture.md)**.
 
 Archivos clave de despliegue:
 - [`Dockerfile`](Dockerfile) y [`cloudbuild.yaml`](cloudbuild.yaml): construyen el contenedor unificado (Next.js `out/` + `/api` + `foods.db` SQLite FTS5) en un solo paso con `gcloud builds submit`.
 - [`.dockerignore`](.dockerignore): reduce el contexto de subida a `< 1 MB`.
+- [`scripts/gcp-cleanup.sh`](scripts/gcp-cleanup.sh): limpieza segura (`--dry-run` por defecto) antes de un redespliegue desde cero.
 
 ---
 
 ## Estado de fases (Backend + Rediseño UI)
 
-### Refactorización Backend & Capacitor (Fases 0–4)
+### Refactorización Backend, GCP Puro & Capacitor
 - [x] **Fase 0 — Auditoría:** línea base `7,978` LOC (`cloc`), inventario de flujos y confirmación de ausencia de CSV INCAP.
-- [x] **Fase 1 — Backend en Cloud Run (`/api`):** Hono + Node 22, Firebase Auth, App Check opcional, cuotas en Firestore, CORS Capacitor, esquemas Zod compartidos (`shared/schemas.ts`), limpieza de código muerto.
-- [x] **Fase 2 — Google ADK (`@google/adk`):** reemplazo total de Genkit por `@google/adk@2.7.0`, herramienta `lookup_food`, `source` trazable, cálculos determinísticos (`shared/nutrition-math.ts`), reescalado servidor `≤ 1024 px` (`sharp`).
-- [x] **Fase 3 — Base de datos SQLite FTS5 + Reglas Firestore:** ingesta INCAP/USDA en build time (`api/scripts/build-food-db.ts` + 5 filas `DUMMY` + conversor PDF `incap_pdf_to_csv.py`), mapa `countryCode → tabla`, caché compartida en Firestore con TTL (`textCache`), `firestore.rules`.
-- [x] **Fase 4 — Frontend listo para Capacitor (Android):** cliente HTTP `src/lib/api.ts` con Firebase Auth anónima, eliminación total de `src/app/actions.ts` y geolocalización, `src/lib/storage.ts` + caché LRU sin data URIs, `output: 'export'` en `BUILD_TARGET=android`, `@capacitor/camera`, `@capacitor/app`.
+- [x] **Fase 1 — Backend en Cloud Run (`/api`):** Hono + Node 22, sesiones anónimas firmadas (HMAC-SHA256), cuotas en Cloud Firestore (`@google-cloud/firestore`), CORS Capacitor, esquemas Zod compartidos (`shared/schemas.ts`), limpieza de código muerto.
+- [x] **Fase 2 — Google ADK (`@google/adk`):** reemplazo total de Genkit por `@google/adk`, herramienta `lookup_food`, `source` trazable, cálculos determinísticos (`shared/nutrition-math.ts`), reescalado servidor `≤ 1024 px` (`sharp`).
+- [x] **Fase 3 — Base de datos SQLite FTS5 + Caché Firestore:** ingesta INCAP/USDA en build time (`api/scripts/build-food-db.ts` + 5 filas `DUMMY` + conversor PDF `incap_pdf_to_csv.py`), mapa `countryCode → tabla`, caché compartida en Firestore con TTL (`textCache`).
+- [x] **Fase 4 — Frontend listo para Capacitor + Servicio Único Cloud Run:** cliente HTTP `src/lib/api.ts` sin dependencias externas de autenticación, eliminación de `src/app/actions.ts` y geolocalización, `src/lib/storage.ts` + caché LRU sin data URIs, `output: 'export'`, `@capacitor/camera`, `@capacitor/app` y contenedor único en Cloud Run.
 
 ### Rediseño UI/UX "Confianza cálida" (Fases 1–5)
 - [x] **UI Fase 1 — Base visual y navegación:** tokens WCAG AA claro/oscuro, tipografía **Nunito**, `AppShell` + `BottomNav` (5 posiciones: `/today`, `/progress`, `/scan`, `/coach`, `/profile`), redirecciones (`/add`, `/portions`, `/history`, `/bmi`) y safe-area.
@@ -357,9 +347,9 @@ Archivos clave de despliegue:
 
 1. **Validación clínica (nutricionista):** validar los pisos calóricos (`1200` / `1500` kcal), ritmo máximo (`≤ 0.5 kg/sem`) en [`src/lib/plan-config.ts`](src/lib/plan-config.ts) y los pesos/umbrales del puntaje diario en [`src/lib/score.ts`](src/lib/score.ts).
 2. **Datos oficiales INCAP:** ejecutar `api/scripts/incap_pdf_to_csv.py` sobre el PDF oficial del INCAP para generar `api/data/incap.csv` y correr `npm --prefix api run build:db` (reemplazando las 5 filas `DUMMY`).
-3. **Proyecto GCP & Firebase:** seguir el runbook completo en [`docs/gcp-sre-architecture.md`](docs/gcp-sre-architecture.md) (región `us-central1`, presupuesto \$10 USD, `nutrimm-api-sa`, Cloud Run, Firestore TTL + reglas, Anonymous Sign-In, App Hosting y alertas).
+3. **Proyecto GCP:** seguir el runbook completo 100 % `gcloud` en [`docs/gcp-sre-architecture.md`](docs/gcp-sre-architecture.md) (región `us-central1`, presupuesto \$10 USD, `nutrimm-api-sa`, Cloud Run único `nutrimm`, Firestore TTL y alertas).
 4. **Textos legales, arte final de Guara y precios del paywall:** revisar `/privacy`, `/terms`, `/about`, decidir si refinar el arte vectorial de [`Mascot`](src/components/mascot.tsx) y definir precios/planes antes de habilitar `NEXT_PUBLIC_PAYWALL_ENABLED=true`.
-5. **App Check / Play Integrity y Google Play Console:** registrar la app en Firebase App Check (Play Integrity + reCAPTCHA Enterprise), activar `ENFORCE_APPCHECK=true` en Cloud Run y compilar el AAB firmado en Android Studio (`npm run build:android`).
+5. **Endurecimiento anti-abuso y Google Play Console:** opcionalmente activar Google Cloud reCAPTCHA Enterprise (`ENFORCE_RECAPTCHA=true`, 10,000/mes gratis) y compilar el AAB firmado en Android Studio (`npm run build:android`).
 6. **Pipeline de medicamentos–alimentos (futuro):** tus scripts (`cima_fetch.py`, `drugfood_extract.py`, `ingredients_es.txt`) quedaron resguardados en `api/scripts/drugfood/` para su extracción y validación farmacéutica/nutricional antes de publicarse.
 
 ---

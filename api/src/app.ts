@@ -87,7 +87,7 @@ export function createApp(deps: AppDependencies) {
     })
   );
 
-  // Public stateless anonymous session endpoint (replaces Firebase Auth)
+  // Public stateless anonymous session endpoint (HMAC-SHA256)
   app.post('/v1/session', (c) => {
     const issued = issueSignedSessionToken(config.sessionSecret, config.sessionTtlSeconds);
     return c.json({ data: issued });

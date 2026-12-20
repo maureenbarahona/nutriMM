@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build:db": "tsx scripts/build-food-db.ts",
-    "build": "tsc && npm run build:db",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc && npm run build:db",
     "start": "node dist/api/src/index.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src tests scripts",

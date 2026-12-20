@@ -69,7 +69,7 @@ if [[ "$EXECUTE" == "true" ]]; then
   fi
 fi
 
-# 1. Old Cloud Run services (previous split API / Firebase App Hosting / unified service)
+# 1. Old Cloud Run services (previous split API / legacy web / unified service)
 echo "--- 1. Servicios Cloud Run ($REGION) ---"
 for SVC in nutrimm-api nutrimm nutrisnap; do
   if gcloud run services describe "$SVC" --region="$REGION" --project="$PROJECT_ID" >/dev/null 2>&1; then
