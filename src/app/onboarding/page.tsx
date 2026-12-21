@@ -78,7 +78,8 @@ import {
 } from '@/lib/profile';
 import { cn } from '@/lib/utils';
 
-const TOTAL_QUIZ_STEPS = 10;
+const TOTAL_QUIZ_STEPS = 11;
+const COMPANION_SUGGESTIONS = ['Guara', 'Mango', 'Coral', 'Lempira', 'Sol'] as const;
 
 const REGIONS: DiagnosticRegion[] = ['HN', 'MX', 'ES', 'US_LATAM'];
 const DIAGNOSTIC_GOALS: DiagnosticGoal[] = [
@@ -116,6 +117,7 @@ export default function OnboardingPage() {
   const [step, setStep] = useState(0);
 
   // Diagnostic & Profile state
+  const [companionName, setCompanionName] = useState('Guara');
   const [region, setRegion] = useState<DiagnosticRegion>('HN');
   const [diagnosticGoal, setDiagnosticGoal] = useState<DiagnosticGoal>('longevity');
   const [friction, setFriction] = useState<FrictionFactor[]>(['portions']);
@@ -146,6 +148,7 @@ export default function OnboardingPage() {
     if (draft) {
       setView(draft.view ?? 'landing');
       setStep(Math.min(draft.step, TOTAL_QUIZ_STEPS - 1));
+      if (draft.companionName) setCompanionName(draft.companionName);
       setRegion(
         draft.diagnosticRegion ??
           mapCountryCodeToDiagnosticRegion(draft.countryCode || defaultRegion)
@@ -181,6 +184,7 @@ export default function OnboardingPage() {
       if (draft.meds) setMeds(draft.meds);
       if (draft.commitmentMin) setCommitmentMin(draft.commitmentMin);
     } else if (existing) {
+      if (existing.companionName) setCompanionName(existing.companionName);
       setRegion(
         existing.diagnosticRegion ??
           mapCountryCodeToDiagnosticRegion(existing.countryCode || defaultRegion)
@@ -287,6 +291,7 @@ export default function OnboardingPage() {
     const draft: OnboardingDraft = {
       view,
       step,
+      companionName: companionName.trim() || 'Guara',
       countryCode,
       diagnosticRegion: region,
       diagnosticGoal,
@@ -312,6 +317,7 @@ export default function OnboardingPage() {
     hydrated,
     view,
     step,
+    companionName,
     countryCode,
     region,
     diagnosticGoal,
@@ -334,8 +340,12 @@ export default function OnboardingPage() {
     commitmentMin,
   ]);
 
+  const trimmedCompanionName = companionName.trim();
+  const displayCompanionName = trimmedCompanionName || 'Guara';
+
   const diagnosticAnswers: DiagnosticAnswers = useMemo(
     () => ({
+      companion_name: displayCompanionName,
       country: region,
       goal: diagnosticGoal,
       friction,
@@ -350,6 +360,7 @@ export default function OnboardingPage() {
       commitment_min: commitmentMin,
     }),
     [
+      displayCompanionName,
       region,
       diagnosticGoal,
       friction,
@@ -452,6 +463,7 @@ export default function OnboardingPage() {
     clearOnboardingDraft();
     setView('landing');
     setStep(0);
+    setCompanionName('Guara');
     setRegion('HN');
     setDiagnosticGoal('longevity');
     setFriction(['portions']);
@@ -473,6 +485,7 @@ export default function OnboardingPage() {
   const commitProfileAndFinish = () => {
     saveCountryCode(countryCode);
     saveUserProfile({
+      companionName: displayCompanionName,
       countryCode,
       age: diagnosticAnswers.age,
       sex,
@@ -500,7 +513,11 @@ export default function OnboardingPage() {
   };
 
   const canContinueStep =
-    step === 4 ? ageValid && !ageIsMinor && measurementsValid : true;
+    step === 0
+      ? trimmedCompanionName.length > 0
+      : step === 5
+        ? ageValid && !ageIsMinor && measurementsValid
+        : true;
 
   const pct = Math.round(((step + 1) / TOTAL_QUIZ_STEPS) * 100);
   const activeMedRules = meds.filter((m): m is Exclude<MedRule, 'none'> => m !== 'none');
@@ -664,8 +681,85 @@ export default function OnboardingPage() {
               </div>
             </div>
 
-            {/* Step 0: Country / Regional Table */}
+            {/* Step 0: Choose Companion Name (Guara Mascot) */}
             {step === 0 && (
+              <div className="space-y-6">
+                <header className="space-y-1.5 text-center sm:text-left">
+                  <h1 className="font-headline text-2xl sm:text-3xl font-extrabold text-foreground leading-tight">
+                    {t('Onboarding.stepCompanionTitle')}
+                  </h1>
+                  <p className="text-sm sm:text-base text-muted-foreground">
+                    {t('Onboarding.stepCompanionSubtitle')}
+                  </p>
+                </header>
+
+                <div className="flex flex-col sm:flex-row items-center gap-4 rounded-3xl border border-primary/25 bg-primary/8 p-5">
+                  <Mascot estado="contenta" size="lg" className="h-24 w-24 sm:h-28 sm:w-28" />
+                  <div className="relative flex-1 rounded-2xl border border-border bg-card px-4 py-3.5 text-center sm:text-left shadow-xs">
+                    <p className="font-headline text-base sm:text-lg font-extrabold text-foreground leading-snug">
+                      {t('Onboarding.stepCompanionBubble', {
+                        name: displayCompanionName,
+                      })}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <label
+                    htmlFor="onboarding-companion-name"
+                    className="block text-sm font-extrabold text-foreground"
+                  >
+                    {t('Onboarding.stepCompanionInputLabel')}
+                  </label>
+                  <Input
+                    id="onboarding-companion-name"
+                    type="text"
+                    maxLength={24}
+                    value={companionName}
+                    onChange={(e) => setCompanionName(e.target.value)}
+                    placeholder={t('Onboarding.stepCompanionPlaceholder')}
+                    className="min-h-12 rounded-2xl text-base font-extrabold"
+                    aria-invalid={trimmedCompanionName.length === 0}
+                  />
+                  {trimmedCompanionName.length === 0 && (
+                    <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+                      {t('Onboarding.stepCompanionNameRequired')}
+                    </p>
+                  )}
+
+                  <div className="space-y-2 pt-1">
+                    <p className="text-xs font-bold text-muted-foreground">
+                      {t('Onboarding.stepCompanionSuggestionsLabel')}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {COMPANION_SUGGESTIONS.map((suggestion) => {
+                        const selected =
+                          trimmedCompanionName.toLowerCase() === suggestion.toLowerCase();
+                        return (
+                          <button
+                            key={suggestion}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => setCompanionName(suggestion)}
+                            className={cn(
+                              'min-h-11 rounded-full border-2 px-4 py-1.5 text-sm font-extrabold transition-colors',
+                              selected
+                                ? 'border-primary bg-primary text-primary-foreground'
+                                : 'border-border bg-card text-foreground hover:border-primary/45'
+                            )}
+                          >
+                            {suggestion}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Step 1: Country / Regional Table */}
+            {step === 1 && (
               <div className="space-y-4">
                 <header className="space-y-1.5">
                   <h1 className="font-headline text-2xl sm:text-3xl font-extrabold text-foreground leading-tight">
@@ -691,8 +785,8 @@ export default function OnboardingPage() {
               </div>
             )}
 
-            {/* Step 1: Primary Goal */}
-            {step === 1 && (
+            {/* Step 2: Primary Goal */}
+            {step === 2 && (
               <div className="space-y-4">
                 <header className="space-y-1.5">
                   <h1 className="font-headline text-2xl sm:text-3xl font-extrabold text-foreground leading-tight">
@@ -730,8 +824,8 @@ export default function OnboardingPage() {
               </div>
             )}
 
-            {/* Step 2: Friction Points (multi, max 2) */}
-            {step === 2 && (
+            {/* Step 3: Friction Points (multi, max 2) */}
+            {step === 3 && (
               <div className="space-y-4">
                 <header className="space-y-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -766,8 +860,8 @@ export default function OnboardingPage() {
               </div>
             )}
 
-            {/* Step 3: Proof Card — Local Table Validation */}
-            {step === 3 && (
+            {/* Step 4: Proof Card — Local Table Validation */}
+            {step === 4 && (
               <div className="space-y-5">
                 <div className="flex items-center gap-3">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary">
@@ -804,8 +898,8 @@ export default function OnboardingPage() {
               </div>
             )}
 
-            {/* Step 4: Biometrics (Age >=18 gate, Sex, Stage, Activity Level, Height, Weight, Target Weight) */}
-            {step === 4 && (
+            {/* Step 5: Biometrics (Age >=18 gate, Sex, Stage, Activity Level, Height, Weight, Target Weight) */}
+            {step === 5 && (
               <div className="space-y-6">
                 <header className="space-y-1.5">
                   <h1 className="font-headline text-2xl sm:text-3xl font-extrabold text-foreground leading-tight">
@@ -1121,8 +1215,8 @@ export default function OnboardingPage() {
               </div>
             )}
 
-            {/* Step 5: Eating Window */}
-            {step === 5 && (
+            {/* Step 6: Eating Window */}
+            {step === 6 && (
               <div className="space-y-4">
                 <header className="space-y-1.5">
                   <h1 className="font-headline text-2xl sm:text-3xl font-extrabold text-foreground leading-tight">
@@ -1158,8 +1252,8 @@ export default function OnboardingPage() {
               </div>
             )}
 
-            {/* Step 6: Wearable */}
-            {step === 6 && (
+            {/* Step 7: Wearable */}
+            {step === 7 && (
               <div className="space-y-4">
                 <header className="space-y-1.5">
                   <h1 className="font-headline text-2xl sm:text-3xl font-extrabold text-foreground leading-tight">
@@ -1184,8 +1278,8 @@ export default function OnboardingPage() {
               </div>
             )}
 
-            {/* Step 7: Medications & Supplement Timing Rules */}
-            {step === 7 && (
+            {/* Step 8: Medications & Supplement Timing Rules */}
+            {step === 8 && (
               <div className="space-y-4">
                 <header className="space-y-1.5">
                   <h1 className="font-headline text-2xl sm:text-3xl font-extrabold text-foreground leading-tight">
@@ -1210,8 +1304,8 @@ export default function OnboardingPage() {
               </div>
             )}
 
-            {/* Step 8: Proof Card — AEMPS CIMA Radar */}
-            {step === 8 && (
+            {/* Step 9: Proof Card — AEMPS CIMA Radar */}
+            {step === 9 && (
               <div className="space-y-5">
                 <div className="flex items-center gap-3">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary">
@@ -1258,8 +1352,8 @@ export default function OnboardingPage() {
               </div>
             )}
 
-            {/* Step 9: Daily Commitment (1–5 min) */}
-            {step === 9 && (
+            {/* Step 10: Daily Commitment (1–5 min) */}
+            {step === 10 && (
               <div className="space-y-5">
                 <header className="space-y-1.5">
                   <h1 className="font-headline text-2xl sm:text-3xl font-extrabold text-foreground leading-tight">

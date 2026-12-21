@@ -23,6 +23,7 @@ import {
   type DiagnosticAnswers,
 } from '@/lib/onboarding-diagnostic';
 import type { PersonalizedPlan } from '@/lib/profile';
+import { Mascot } from '@/components/mascot';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -123,6 +124,16 @@ export function OnboardingBridge({
                 {t('Onboarding.bridgeRiskBadge', { risk: riskLocalized })}
               </span>
             </div>
+          </div>
+
+          {/* Companion Greeting Banner */}
+          <div className="flex items-center gap-3 rounded-2xl border border-primary/20 bg-primary/8 px-4 py-3">
+            <Mascot estado="contenta" size="sm" />
+            <p className="font-headline text-sm sm:text-base font-extrabold text-foreground leading-snug">
+              {t('Onboarding.bridgeCompanionLine', {
+                name: answers.companion_name,
+              })}
+            </p>
           </div>
 
           {/* 3 Primary KPIs */}

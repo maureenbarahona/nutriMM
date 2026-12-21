@@ -40,6 +40,7 @@ export const MedRuleSchema = z.enum([
 export type MedRule = z.infer<typeof MedRuleSchema>;
 
 export const DiagnosticAnswersSchema = z.object({
+  companion_name: z.string().trim().min(1).max(24).default('Guara'),
   country: DiagnosticRegionSchema.default('HN'),
   goal: DiagnosticGoalSchema.default('longevity'),
   friction: z.array(FrictionFactorSchema).max(2).default(['portions']),

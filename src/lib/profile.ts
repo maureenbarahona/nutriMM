@@ -43,6 +43,7 @@ export const DietaryPreferenceSchema = z.enum([
 export type DietaryPreference = z.infer<typeof DietaryPreferenceSchema>;
 
 export const UserProfileSchema = z.object({
+  companionName: z.string().trim().min(1).max(24).default('Guara'),
   countryCode: z.string().min(2).max(3).default('HN'),
   age: z.number().int().min(18).max(110),
   sex: SexSchema,
@@ -72,7 +73,8 @@ export type OnboardingView = z.infer<typeof OnboardingViewSchema>;
 
 export const OnboardingDraftSchema = z.object({
   view: OnboardingViewSchema.default('landing'),
-  step: z.number().int().min(0).max(10).default(0),
+  step: z.number().int().min(0).max(11).default(0),
+  companionName: z.string().trim().max(24).default('Guara'),
   countryCode: z.string().min(2).max(3).default('HN'),
   diagnosticRegion: DiagnosticRegionSchema.default('HN'),
   diagnosticGoal: DiagnosticGoalSchema.default('longevity'),

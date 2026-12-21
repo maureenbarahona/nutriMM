@@ -11,6 +11,7 @@ import {
 
 test('computeDeterministicScore matches default prototype profile accurately', () => {
   const score = computeDeterministicScore({
+    companion_name: 'Guara',
     country: 'HN',
     goal: 'longevity',
     friction: ['portions'],
@@ -38,6 +39,7 @@ test('computeDeterministicScore matches default prototype profile accurately', (
 
 test('computeDeterministicScore assigns pro_cima_annual for ES and low risk when no meds/portions with wearable', () => {
   const score = computeDeterministicScore({
+    companion_name: 'Coral',
     country: 'ES',
     goal: 'metabolic_control',
     friction: ['schedule'],
@@ -64,6 +66,7 @@ test('computeDeterministicScore assigns pro_cima_annual for ES and low risk when
 
 test('computeDeterministicScore penalizes large weight delta (>20%) and sets medium risk without wearable', () => {
   const score = computeDeterministicScore({
+    companion_name: 'Mango',
     country: 'MX',
     goal: 'fat_loss',
     friction: ['cravings'],
