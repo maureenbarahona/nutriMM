@@ -137,6 +137,9 @@ test('POST /v1/analyze-text uses shared textCache on second normalized call with
       async calculateBMI() {
         throw new Error('unused');
       },
+      async generateDietPlan() {
+        throw new Error('unused');
+      },
     },
   });
 

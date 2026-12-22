@@ -77,6 +77,24 @@ const mockService: NutritionService = {
       estimatedDailyCalories: '2100 kcal/día',
     };
   },
+  async generateDietPlan(input) {
+    const { calculateCuadroDietosintetico } = await import('../../shared/nutrition-math.js');
+    return {
+      cuadro: calculateCuadroDietosintetico({
+        kcalMeta: input.kcalMeta,
+        choPct: input.choPct,
+        proPct: input.proPct,
+        lipPct: input.lipPct,
+        lecheTipo: input.lecheTipo,
+        aoaTipo: input.aoaTipo,
+        verdurasModo: input.verdurasModo,
+        fase: input.fase,
+        intoleranciaLactosa: input.intoleranciaLactosa,
+        restriccionPotasio: input.restriccionPotasio,
+        racionesBase: input.racionesBase,
+      }),
+    };
+  },
 };
 
 test('GET /health returns ok without auth', async () => {
@@ -251,4 +269,18 @@ test('All /v1 endpoints validate payloads and return structured data', async () 
     }),
   });
   assert.equal(bmiRes.status, 200);
+
+  const dietPlanRes = await app.request('/v1/diet-plan', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      kcalMeta: 2000,
+      choPct: 55,
+      proPct: 15,
+      lipPct: 30,
+      includeMenu: false,
+      locale: 'es',
+    }),
+  });
+  assert.equal(dietPlanRes.status, 200);
 });

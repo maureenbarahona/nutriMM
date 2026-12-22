@@ -5,6 +5,7 @@ import {
   AnalyzeImageRequestSchema,
   AnalyzeTextRequestSchema,
   BMIRequestSchema,
+  DietPlanRequestSchema,
   EstimatePortionsRequestSchema,
 } from '../../shared/schemas.js';
 import type { ApiConfig } from './config.js';
@@ -188,6 +189,31 @@ export function createApp(deps: AppDependencies) {
         severity: 'ERROR',
         message: 'POST /v1/bmi failed',
         route: '/v1/bmi',
+        errorCode: mapped.code,
+        errorMessage: error instanceof Error ? error.message : String(error),
+      });
+      return c.json({ error: mapped.code }, mapped.status);
+    }
+  });
+
+  app.post('/v1/diet-plan', async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const parsed = DietPlanRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json(
+        { error: 'Invalid diet plan request payload.', details: parsed.error.flatten() },
+        400
+      );
+    }
+    try {
+      const data = await service.generateDietPlan(parsed.data);
+      return c.json({ data });
+    } catch (error) {
+      const mapped = mapErrorStatus(error);
+      writeStructuredLog({
+        severity: 'ERROR',
+        message: 'POST /v1/diet-plan failed',
+        route: '/v1/diet-plan',
         errorCode: mapped.code,
         errorMessage: error instanceof Error ? error.message : String(error),
       });

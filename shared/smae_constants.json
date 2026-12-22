@@ -1,0 +1,172 @@
+{
+  "version": "1.0.0",
+  "source": "Especificación Técnica de Cálculos de Dietética (nutrim.cloud.run) - SMAE",
+  "adequacyRange": {
+    "minPct": 95,
+    "maxPct": 105
+  },
+  "divisors": {
+    "cereales_sin_grasa_cho": 15,
+    "aoa_pro": 7,
+    "grasas_sin_proteina_lip": 5,
+    "azucares_sin_grasa_cho": 10
+  },
+  "groups": {
+    "leche_descremada": {
+      "label": "Leche descremada",
+      "kcal": 95,
+      "cho": 12,
+      "pro": 9,
+      "lip": 2,
+      "role": "base"
+    },
+    "leche_semidescremada": {
+      "label": "Leche semidescremada",
+      "kcal": 110,
+      "cho": 12,
+      "pro": 9,
+      "lip": 4,
+      "role": "base"
+    },
+    "frutas": {
+      "label": "Frutas",
+      "kcal": 60,
+      "cho": 15,
+      "pro": 0,
+      "lip": 0,
+      "role": "base"
+    },
+    "verduras": {
+      "label": "Verduras",
+      "kcal": 25,
+      "cho": 4,
+      "pro": 2,
+      "lip": 0,
+      "role": "base"
+    },
+    "verduras_formula_pizarra": {
+      "label": "Verduras (fórmula pizarra: 4 raciones SMAE)",
+      "kcal": 100,
+      "cho": 16,
+      "pro": 8,
+      "lip": 0,
+      "smaeEquivalentRations": 4,
+      "role": "base"
+    },
+    "leguminosas": {
+      "label": "Leguminosas",
+      "kcal": 120,
+      "cho": 20,
+      "pro": 8,
+      "lip": 1,
+      "role": "base"
+    },
+    "grasas_con_proteina": {
+      "label": "Grasas con proteína",
+      "kcal": 70,
+      "cho": 3,
+      "pro": 3,
+      "lip": 5,
+      "role": "base"
+    },
+    "cereales_sin_grasa": {
+      "label": "Cereales sin grasa",
+      "kcal": 70,
+      "cho": 15,
+      "pro": 2,
+      "lip": 0,
+      "role": "despeje",
+      "divisorMacro": "cho",
+      "divisor": 15
+    },
+    "cereales_con_grasa": {
+      "label": "Cereales con grasa",
+      "kcal": 115,
+      "cho": 15,
+      "pro": 2,
+      "lip": 5,
+      "role": "opcional"
+    },
+    "aoa_muy_bajo": {
+      "label": "AOA Muy bajo aporte",
+      "code": "MBAG",
+      "kcal": 40,
+      "cho": 0,
+      "pro": 7,
+      "lip": 1,
+      "role": "despeje",
+      "divisorMacro": "pro",
+      "divisor": 7
+    },
+    "aoa_bajo": {
+      "label": "AOA Bajo aporte",
+      "code": "BAG",
+      "kcal": 55,
+      "cho": 0,
+      "pro": 7,
+      "lip": 3,
+      "role": "despeje",
+      "divisorMacro": "pro",
+      "divisor": 7
+    },
+    "aoa_moderado": {
+      "label": "AOA Moderado aporte",
+      "code": "MAG",
+      "kcal": 75,
+      "cho": 0,
+      "pro": 7,
+      "lip": 5,
+      "role": "despeje",
+      "divisorMacro": "pro",
+      "divisor": 7
+    },
+    "grasas_sin_proteina": {
+      "label": "Grasas sin proteína",
+      "kcal": 45,
+      "cho": 0,
+      "pro": 0,
+      "lip": 5,
+      "role": "despeje",
+      "divisorMacro": "lip",
+      "divisor": 5
+    },
+    "azucares_sin_grasa": {
+      "label": "Azúcares sin grasa",
+      "kcal": 40,
+      "cho": 10,
+      "pro": 0,
+      "lip": 0,
+      "role": "fase",
+      "divisorMacro": "cho",
+      "divisor": 10
+    }
+  },
+  "therapeuticDefaults": {
+    "liquidos_claros": {
+      "kcal": 500,
+      "choPct": 100,
+      "proPct": 0,
+      "lipPct": 0
+    },
+    "potassiumRestriction": {
+      "maxDailyMg": 1500,
+      "excludedGroups": ["leche", "leguminosas"],
+      "leachingReductionMinPct": 30,
+      "leachingReductionMaxPct": 50
+    },
+    "lactoseIntolerance": {
+      "excludedGroups": ["leche"],
+      "excludedFoods": ["leche", "quesillo", "queso fresco", "cuajada", "requesón"]
+    }
+  },
+  "hondurasStapleFoods": [
+    "pataste (chayote)",
+    "ayote",
+    "tortilla de maíz",
+    "frijoles parados sin manteca",
+    "quesillo bajo en grasa",
+    "papaya",
+    "banano",
+    "arroz blanco/integral"
+  ]
+}

@@ -9,15 +9,23 @@ import {
 } from '@google/adk';
 import type { Content } from '@google/genai';
 import { z } from 'zod';
-import { calculateBMIMetrics, scaleNutrients } from '../../../shared/nutrition-math.js';
+import {
+  HONDURAS_STAPLE_FOODS,
+  calculateBMIMetrics,
+  calculateCuadroDietosintetico,
+  scaleNutrients,
+  type DietosyntheticResult,
+} from '../../../shared/nutrition-math.js';
 import type {
   AnalyzeImageRequest,
   AnalyzeTextRequest,
   BMIRequest,
   BMIResult,
+  DietPlanRequest,
   EstimatePortionsRequest,
   FoodAnalysis,
   GlycemicIndexInfo,
+  HonduranMenuPlan,
   PortionAnalysis,
 } from '../../../shared/schemas.js';
 import type { ApiConfig } from '../config.js';
@@ -25,6 +33,8 @@ import { resizeImageForVision } from '../utils/image.js';
 import {
   BMI_INDICATIONS_INSTRUCTION,
   BMIIndicationsOutputSchema,
+  DIET_MENU_INSTRUCTION,
+  DietMenuOutputSchema,
   FOOD_ANALYSIS_INSTRUCTION,
   FoodAgentOutputSchema,
   createAdkModel,
@@ -32,11 +42,17 @@ import {
 } from './config.js';
 import { emptyFoodLookup, type FoodDbRecord, type FoodLookupFn } from './food-lookup.js';
 
+export interface DietPlanResult {
+  cuadro: DietosyntheticResult;
+  menu?: HonduranMenuPlan;
+}
+
 export interface NutritionService {
   analyzeImage: (input: AnalyzeImageRequest) => Promise<FoodAnalysis>;
   analyzeText: (input: AnalyzeTextRequest) => Promise<FoodAnalysis>;
   estimatePortions: (input: EstimatePortionsRequest) => Promise<PortionAnalysis>;
   calculateBMI: (input: BMIRequest) => Promise<BMIResult>;
+  generateDietPlan: (input: DietPlanRequest) => Promise<DietPlanResult>;
 }
 
 function extractJsonText(raw: string): string {
@@ -244,6 +260,15 @@ export function createAdkNutritionService(options: {
     disallowTransferToPeers: true,
   });
 
+  const dietMenuAgent = new LlmAgent({
+    name: 'nutrimm_honduran_smae_menu_agent',
+    model,
+    instruction: DIET_MENU_INSTRUCTION,
+    outputSchema: DietMenuOutputSchema as unknown as LlmAgentSchema,
+    disallowTransferToParent: true,
+    disallowTransferToPeers: true,
+  });
+
   return {
     async analyzeImage(input) {
       const { output, matched } = await runFoodAgent({
@@ -277,7 +302,7 @@ export function createAdkNutritionService(options: {
     },
 
     async calculateBMI(input) {
-      // Deterministic BMI classification + Mifflin-St Jeor daily calories (no LLM arithmetic)
+      // Deterministic BMI, %PU, Mifflin-St Jeor GEB*FA, or Pediatric EER 9-18 (zero LLM arithmetic)
       const metrics = calculateBMIMetrics(input);
 
       const { medicalIndications } = await runAgentJson(
@@ -289,7 +314,14 @@ export function createAdkNutritionService(options: {
               text: JSON.stringify({
                 bmi: metrics.bmi,
                 status: metrics.status,
+                bmr: metrics.bmr,
+                dailyCalories: metrics.dailyCalories,
                 estimatedDailyCalories: metrics.estimatedDailyCalories,
+                equationUsed: metrics.equationUsed,
+                activityFactorUsed: metrics.activityFactorUsed,
+                ...(metrics.percentUsualWeight !== undefined
+                  ? { percentUsualWeight: metrics.percentUsualWeight }
+                  : {}),
                 age: input.age,
                 gender: input.gender,
                 activityLevel: input.activityLevel,
@@ -304,10 +336,69 @@ export function createAdkNutritionService(options: {
       );
 
       return {
+        bmi: metrics.bmi,
         status: metrics.status,
+        bmr: metrics.bmr,
+        dailyCalories: metrics.dailyCalories,
         estimatedDailyCalories: metrics.estimatedDailyCalories,
+        ...(metrics.percentUsualWeight !== undefined
+          ? { percentUsualWeight: metrics.percentUsualWeight }
+          : {}),
+        equationUsed: metrics.equationUsed,
         medicalIndications,
       };
+    },
+
+    async generateDietPlan(input) {
+      // 1. Deterministic SMAE Cuadro Dietosintético (zero LLM arithmetic)
+      const cuadro = calculateCuadroDietosintetico({
+        kcalMeta: input.kcalMeta,
+        choPct: input.choPct,
+        proPct: input.proPct,
+        lipPct: input.lipPct,
+        lecheTipo: input.lecheTipo,
+        aoaTipo: input.aoaTipo,
+        verdurasModo: input.verdurasModo,
+        fase: input.fase,
+        intoleranciaLactosa: input.intoleranciaLactosa,
+        restriccionPotasio: input.restriccionPotasio,
+        racionesBase: input.racionesBase,
+      });
+
+      if (input.includeMenu === false) {
+        return { cuadro };
+      }
+
+      // 2. LLM drafts ONLY the 5-meal Honduran menu strictly distributing exact SMAE rations
+      const menu = await runAgentJson(
+        dietMenuAgent,
+        {
+          role: 'user',
+          parts: [
+            {
+              text: JSON.stringify({
+                locale: input.locale,
+                fase: cuadro.fase,
+                intoleranciaLactosa: cuadro.intoleranciaLactosa,
+                restriccionPotasio: cuadro.restriccionPotasio,
+                lecheTipo: cuadro.lecheTipo,
+                aoaTipo: cuadro.aoaTipo,
+                verdurasModo: cuadro.verdurasModo,
+                racionesExactasSmae: cuadro.raciones,
+                meta: cuadro.meta,
+                totalCalculado: cuadro.total,
+                adecuacion: cuadro.adecuacion,
+                notasClinicas: cuadro.notasClinicas,
+                alimentosBaseHonduras: HONDURAS_STAPLE_FOODS,
+                ...(input.clinicalContext ? { clinicalContext: input.clinicalContext } : {}),
+              }),
+            },
+          ],
+        },
+        DietMenuOutputSchema
+      );
+
+      return { cuadro, menu };
     },
   };
 }

@@ -5,10 +5,13 @@ import type {
   AnalyzeTextRequest,
   BMIRequest,
   BMIResult,
+  DietPlanRequest,
   EstimatePortionsRequest,
   FoodAnalysis,
+  HonduranMenuPlan,
   PortionAnalysis,
 } from '@shared/schemas';
+import type { DietosyntheticResult } from '@shared/nutrition-math';
 import { getFirebaseIdToken } from './firebase';
 import { appStorage } from './storage';
 
@@ -107,6 +110,17 @@ export function estimatePortionsApi(
   return postAuthedJson<PortionAnalysis>('/v1/estimate-portions', input);
 }
 
+export interface DietPlanApiResponse {
+  cuadro: DietosyntheticResult;
+  menu?: HonduranMenuPlan;
+}
+
 export function calculateBmiApi(input: BMIRequest): Promise<ApiResult<BMIResult>> {
   return postAuthedJson<BMIResult>('/v1/bmi', input);
+}
+
+export function generateDietPlanApi(
+  input: DietPlanRequest
+): Promise<ApiResult<DietPlanApiResponse>> {
+  return postAuthedJson<DietPlanApiResponse>('/v1/diet-plan', input);
 }

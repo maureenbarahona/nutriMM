@@ -10,6 +10,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { useLanguage } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
 import { calculateBmiApi } from '@/lib/api';
+import {
+  calculateBMI,
+  calculatePercentUsualWeight,
+  convertKgToLbs,
+  convertLbsToKg,
+} from '@shared/nutrition-math';
+import { Input } from './ui/input';
 import { Loader2, Calculator, Info, CheckCircle2, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { MALE_AVATAR_SVG, FEMALE_AVATAR_SVG } from '@/lib/constants';
@@ -26,11 +33,20 @@ export function BMICalculator() {
     const [activityLevel, setActivityLevel] = useState<ActivityLevel>('moderate');
     const [age, setAge] = useState(25);
     const [weight, setWeight] = useState(unitSystem === 'metric' ? 70 : 154);
+    const [usualWeight, setUsualWeight] = useState<string>('');
     const [height, setHeight] = useState(unitSystem === 'metric' ? 170 : 67);
     const [isPregnant, setIsPregnant] = useState(false);
     const [isBreastfeeding, setIsBreastfeeding] = useState(false);
     const [isCalculating, setIsCalculating] = useState(false);
-    const [result, setResult] = useState<{ bmi: number; status: string; indications: string; calories: string } | null>(null);
+    const [result, setResult] = useState<{
+        bmi: number;
+        status: string;
+        indications: string;
+        calories: string;
+        bmr?: number;
+        percentUsualWeight?: number;
+        equationUsed?: string;
+    } | null>(null);
 
     const handleCalculate = async () => {
         setIsCalculating(true);
@@ -38,11 +54,23 @@ export function BMICalculator() {
         let heightCm = height;
 
         if (unitSystem === 'imperial') {
-            weightKg = weight * 0.453592;
+            weightKg = convertLbsToKg(weight);
             heightCm = height * 2.54;
         }
 
-        const bmiValue = weightKg / ((heightCm / 100) ** 2);
+        const parsedUsual = Number(usualWeight);
+        const usualWeightKg =
+            usualWeight.trim() !== '' && Number.isFinite(parsedUsual) && parsedUsual > 0
+                ? unitSystem === 'imperial'
+                    ? convertLbsToKg(parsedUsual)
+                    : parsedUsual
+                : undefined;
+
+        const bmiValue = calculateBMI(weightKg, heightCm);
+        const localPu =
+            usualWeightKg !== undefined
+                ? calculatePercentUsualWeight(weightKg, usualWeightKg)
+                : undefined;
 
         try {
             const actionResult = await calculateBmiApi({
@@ -50,6 +78,7 @@ export function BMICalculator() {
                 age,
                 gender,
                 weight: weightKg,
+                ...(usualWeightKg !== undefined ? { usualWeight: usualWeightKg } : {}),
                 height: heightCm,
                 activityLevel,
                 isPregnant,
@@ -59,10 +88,13 @@ export function BMICalculator() {
 
             if (actionResult.data) {
                 setResult({
-                    bmi: bmiValue,
+                    bmi: actionResult.data.bmi ?? bmiValue,
                     status: actionResult.data.status,
                     indications: actionResult.data.medicalIndications,
-                    calories: actionResult.data.estimatedDailyCalories
+                    calories: actionResult.data.estimatedDailyCalories,
+                    bmr: actionResult.data.bmr,
+                    percentUsualWeight: actionResult.data.percentUsualWeight ?? localPu,
+                    equationUsed: actionResult.data.equationUsed,
                 });
             } else if (actionResult.error) {
                 toast({
@@ -87,11 +119,17 @@ export function BMICalculator() {
         if (system === unitSystem) return;
         setUnitSystem(system);
         if (system === 'imperial') {
-            setWeight(Math.round(weight * 2.20462));
+            setWeight(Math.round(convertKgToLbs(weight)));
             setHeight(Math.round(height / 2.54));
+            if (usualWeight.trim() !== '' && Number(usualWeight) > 0) {
+                setUsualWeight(String(Math.round(convertKgToLbs(Number(usualWeight)))));
+            }
         } else {
-            setWeight(Math.round(weight * 0.453592));
+            setWeight(Math.round(convertLbsToKg(weight)));
             setHeight(Math.round(height * 2.54));
+            if (usualWeight.trim() !== '' && Number(usualWeight) > 0) {
+                setUsualWeight(String(Math.round(convertLbsToKg(Number(usualWeight)))));
+            }
         }
     };
 
@@ -232,6 +270,34 @@ export function BMICalculator() {
                                     </Select>
                                 </div>
                             </div>
+
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-muted/30 p-4 rounded-xl">
+                                <div className="space-y-0.5">
+                                    <Label htmlFor="usual-weight" className="text-sm font-bold uppercase tracking-wider">
+                                        {locale === 'es' ? 'Peso usual (opcional, para %PU)' : 'Usual weight (optional, for %UBW)'}
+                                    </Label>
+                                    <p className="text-xs text-muted-foreground">
+                                        {locale === 'es'
+                                            ? '%PU = (peso actual / peso usual) × 100'
+                                            : '%UBW = (current weight / usual weight) × 100'}
+                                    </p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <Input
+                                        id="usual-weight"
+                                        type="number"
+                                        min="1"
+                                        step="0.1"
+                                        value={usualWeight}
+                                        onChange={(e) => setUsualWeight(e.target.value)}
+                                        placeholder={unitSystem === 'metric' ? 'kg' : 'lb'}
+                                        className="w-28 bg-background"
+                                    />
+                                    <span className="text-sm font-semibold text-muted-foreground">
+                                        {unitSystem === 'metric' ? 'kg' : 'lb'}
+                                    </span>
+                                </div>
+                            </div>
                         </div>
 
                         <Button 
@@ -283,6 +349,25 @@ export function BMICalculator() {
                                             <p className="text-muted-foreground leading-relaxed italic">
                                                 "{result.calories}"
                                             </p>
+                                            <div className="flex flex-wrap gap-2 pt-1 text-xs text-muted-foreground">
+                                                {result.bmr !== undefined && (
+                                                    <span className="rounded-full bg-muted px-2.5 py-1 font-semibold">
+                                                        GEB: {result.bmr} kcal
+                                                    </span>
+                                                )}
+                                                {result.percentUsualWeight !== undefined && (
+                                                    <span className="rounded-full bg-muted px-2.5 py-1 font-semibold">
+                                                        %PU: {result.percentUsualWeight}%
+                                                    </span>
+                                                )}
+                                                {result.equationUsed && (
+                                                    <span className="rounded-full bg-muted px-2.5 py-1 font-semibold">
+                                                        {result.equationUsed === 'eer_pediatric_boys_9_18'
+                                                            ? 'EER Pediátrico (9-18)'
+                                                            : 'Mifflin-St Jeor'}
+                                                    </span>
+                                                )}
+                                            </div>
                                         </div>
                                     </div>
                                 </div>

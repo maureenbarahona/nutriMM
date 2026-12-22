@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { calculateBMIMetrics } from '../../shared/nutrition-math';
+import {
+  calculateBMI,
+  calculateBMIMetrics,
+  convertKgToLbs,
+  convertLbsToKg,
+} from '../../shared/nutrition-math';
 import { appStorage } from './storage';
 import { PLAN_SAFETY_CONFIG } from './plan-config';
 import { DEFAULT_DAILY_GOALS, type DailyGoals } from './score';
@@ -99,8 +104,7 @@ export function isMinorAge(age: number): boolean {
 }
 
 export function computeBmiValue(weightKg: number, heightCm: number): number {
-  if (weightKg <= 0 || heightCm <= 0) return 0;
-  return Number((weightKg / (heightCm / 100) ** 2).toFixed(1));
+  return calculateBMI(weightKg, heightCm);
 }
 
 export function getWeightLossBlockReason(params: {
@@ -199,13 +203,13 @@ export function computePersonalizedPlan(
   };
 }
 
-// Unit conversion helpers
+// Unit conversion helpers (strictly using 2.2046 per dietetica.md)
 export function kgToLbs(kg: number): number {
-  return Number((kg * 2.20462).toFixed(1));
+  return Number(convertKgToLbs(kg).toFixed(1));
 }
 
 export function lbsToKg(lbs: number): number {
-  return Number((lbs / 2.20462).toFixed(1));
+  return Number(convertLbsToKg(lbs).toFixed(1));
 }
 
 export function cmToFeetInches(cm: number): { feet: number; inches: number } {
